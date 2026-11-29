@@ -707,6 +707,19 @@ async def test_oauth_authorize_pages_to_provider_and_binds_session(client: Async
         settings.GOOGLE_CLIENT_SECRET = old_google_secret
 
 
+def test_github_authorize_requests_account_chooser() -> None:
+    """GitHub should show its account picker like the other deployed apps."""
+    old_id = settings.GITHUB_CLIENT_ID
+    old_secret = settings.GITHUB_CLIENT_SECRET
+    settings.GITHUB_CLIENT_ID = "client-123"
+    settings.GITHUB_CLIENT_SECRET = "secret-abc"
+    try:
+        assert get_provider("github").client_kwargs == "prompt=select_account"
+    finally:
+        settings.GITHUB_CLIENT_ID = old_id
+        settings.GITHUB_CLIENT_SECRET = old_secret
+
+
 @pytest.mark.asyncio
 async def test_oauth_authorize_navigates_with_raw_query_separators(client: AsyncClient) -> None:
     """The provider URL must reach the browser with real ``&`` separators.

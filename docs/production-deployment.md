@@ -131,6 +131,14 @@ Optional Render variables, only when you actually use those services:
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `ALERT_EMAIL_TO` | Password reset and drift alerts. |
 | `NEW_RELIC_*`, `OTLP_*` | Observability keys above; see `docs/new-relic-alerts.md` for alerts and runbooks. |
 
+> **Render Free cannot send SMTP traffic.** Outbound connections on ports `25`,
+> `465`, and `587` are blocked for Free web services. Setting the variables above
+> makes `GET /health/telemetry` report `auth_services.smtp_configured: true`, but
+> delivery will still fail with `password_reset_email_failed` in the logs. Use a
+> paid Render instance or switch to an HTTPS-based email provider. The public
+> forgot-password response stays generic either way; never log recipient
+> addresses or SMTP credentials when diagnosing this.
+
 ### Vercel → frontend project
 
 Location: **Project → Settings → Environment Variables**.

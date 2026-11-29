@@ -36,6 +36,14 @@ _RETRYABLE_SMTP: tuple[type[Exception], ...] = (
 )
 
 
+def _log_email_retry(retry_state) -> None:
+    """Log a retry without echoing the exception, which may contain SMTP config."""
+    logger.warning(
+        "Retrying email delivery",
+        extra={"event_type": "email_send_retry", "attempt": retry_state.attempt_number},
+    )
+
+
 def _send_once(subject: str, to: str, text: str) -> None:
     msg = EmailMessage()
     msg["Subject"] = subject
@@ -57,7 +65,7 @@ def _send_once(subject: str, to: str, text: str) -> None:
     wait=tenacity.wait_exponential(multiplier=1, min=1, max=8),
     stop=tenacity.stop_after_attempt(3),
     reraise=True,
-    before_sleep=tenacity.before_sleep_log(logger, logging.WARNING),
+    before_sleep=_log_email_retry,
 )
 def _send_with_retry(subject: str, to: str, text: str) -> None:
     _send_once(subject, to, text)
@@ -71,7 +79,7 @@ def send_email(subject: str, to: str, text: str) -> bool:
     surface.
     """
     if not smtp_configured():
-        logger.debug("SMTP not configured; skipping email to %s", to)
+        logger.debug("SMTP not configured; skipping email")
         return False
     if not to:
         logger.debug("No recipient; skipping email")
@@ -79,8 +87,10 @@ def send_email(subject: str, to: str, text: str) -> bool:
 
     try:
         _send_with_retry(subject, to, text)
-        logger.info("Email sent to %s (subject=%s)", to, subject)
+        logger.info("Email delivered", extra={"event_type": "email_send_succeeded"})
         return True
-    except Exception as exc:  # pragma: no cover - network path
-        logger.warning("Failed to send email to %s: %s", to, exc)
+    except Exception:  # pragma: no cover - network path
+        # Never log the address, subject, exception text, or SMTP settings: those
+        # can carry recipient data or credentials into shared log streams.
+        logger.warning("Failed to send email", extra={"event_type": "email_send_failed"})
         return False

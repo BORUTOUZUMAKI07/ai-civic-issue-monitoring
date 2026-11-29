@@ -88,7 +88,7 @@ async def send_password_reset_email(db, email: str) -> bool:
         return False
     logger.info(
         "password_reset: reset email delivered",
-        extra={"event_type": "password_reset_email_sent", "smtp_configured": True},
+        extra={"event_type": "password_reset_email_sent", "smtp_configured": smtp_configured()},
     )
     return True
 

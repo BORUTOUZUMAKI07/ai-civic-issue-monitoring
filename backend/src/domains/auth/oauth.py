@@ -353,7 +353,9 @@ def get_provider(name: str) -> OAuthProvider:
             client_id=settings.GITHUB_CLIENT_ID,
             client_secret=settings.GITHUB_CLIENT_SECRET,
             scope="read:user user:email",
-            client_kwargs="",
+            # Match the sibling apps: always let the user choose which GitHub
+            # account signs in instead of silently reusing the last one.
+            client_kwargs="prompt=select_account",
         )
     raise OAuthNotConfigured(name)
 
