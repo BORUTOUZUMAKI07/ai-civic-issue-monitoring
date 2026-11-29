@@ -3,7 +3,7 @@
  *
  * Two independent layers need this list and they must not drift:
  *
- *  - `middleware.ts` (edge) redirects an unauthenticated *navigation* to
+ *  - `src/proxy.ts` (Next.js 16 request interceptor) redirects an unauthenticated *navigation* to
  *    `/login` so a protected page never even renders;
  *  - `lib/api.ts` (browser) only turns a 401 into a login redirect when the
  *    current page is protected. On a public page — the marketing landing

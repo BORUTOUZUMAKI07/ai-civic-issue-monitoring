@@ -248,7 +248,7 @@ async function proxy(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ detail: "Not found." }, { status: 404 })
     }
 
-    // Server-side auth guard. `middleware.ts` deliberately excludes `/api` from
+    // Server-side auth guard. `src/proxy.ts` deliberately excludes `/api` from
     // its matcher, so nothing else checks this route — without this the proxy
     // was reachable unauthenticated and simply relayed whatever cookies it got.
     if (!isPublicRoute(key) && !accessToken) {
