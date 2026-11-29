@@ -207,7 +207,7 @@ export default function EngineersPage() {
         </div>
 
         <Select value={specFilter} onValueChange={(v) => { setSpecFilter(v); setPage(1); }}>
-          <SelectTrigger className="w-[180px]">
+          <SelectTrigger className="w-[180px]" aria-label="Specialization filter">
             <SelectValue placeholder="All specializations" />
           </SelectTrigger>
           <SelectContent>
@@ -221,7 +221,7 @@ export default function EngineersPage() {
         </Select>
 
         <Select value={availability} onValueChange={(v) => { setAvailability(v); setPage(1); }}>
-          <SelectTrigger className="w-[160px]">
+          <SelectTrigger className="w-[160px]" aria-label="Availability filter">
             <SelectValue placeholder="All statuses" />
           </SelectTrigger>
           <SelectContent>
@@ -345,6 +345,7 @@ export default function EngineersPage() {
                     <Progress
                       value={workloadPct}
                       indicatorClassName={workloadColor(workloadPct)}
+                      aria-label={`Workload for engineer ${eng.user_id}`}
                     />
                   </div>
 
@@ -436,7 +437,7 @@ function AddEngineerDialog({
           <div className="space-y-1.5">
             <label className="text-sm font-medium">User</label>
             <Select value={selectedUserId} onValueChange={setSelectedUserId}>
-              <SelectTrigger className="h-9 text-sm">
+              <SelectTrigger className="h-9 text-sm" aria-label="User">
                 <SelectValue placeholder="Select a user..." />
               </SelectTrigger>
               <SelectContent>
@@ -456,7 +457,7 @@ function AddEngineerDialog({
           <div className="space-y-1.5">
             <label className="text-sm font-medium">Ward</label>
             <Select value={selectedWardId} onValueChange={setSelectedWardId}>
-              <SelectTrigger className="h-9 text-sm">
+              <SelectTrigger className="h-9 text-sm" aria-label="Ward">
                 <SelectValue placeholder="Select a ward..." />
               </SelectTrigger>
               <SelectContent>
@@ -471,7 +472,7 @@ function AddEngineerDialog({
           <div className="space-y-1.5">
             <label className="text-sm font-medium">Specialization</label>
             <Select value={specialization} onValueChange={setSpecialization}>
-              <SelectTrigger className="h-9 text-sm">
+              <SelectTrigger className="h-9 text-sm" aria-label="Specialization">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

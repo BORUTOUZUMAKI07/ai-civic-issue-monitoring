@@ -42,6 +42,8 @@ describe("EngineersPage", () => {
     })
     expect(adminUserCalls).toBe(0)
     expect(screen.queryByText("Add Engineer")).not.toBeInTheDocument()
+    expect(screen.getByRole("combobox", { name: "Specialization filter" })).toBeInTheDocument()
+    expect(screen.getByRole("combobox", { name: "Availability filter" })).toBeInTheDocument()
   })
 
   it("loads eligible users when an admin opens the add-engineer dialog", async () => {

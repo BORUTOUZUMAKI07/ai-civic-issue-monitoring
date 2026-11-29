@@ -114,7 +114,7 @@ export default function SettingsPage() {
       <Card>
         <CardContent className="flex flex-col items-center gap-4 p-6 sm:flex-row sm:items-center">
           <Avatar size="xl">
-            <AvatarFallback className="bg-primary text-base font-semibold text-primary-foreground">
+            <AvatarFallback className="bg-emerald-700 text-base font-semibold text-white">
               {initials(user?.full_name ?? "User")}
             </AvatarFallback>
           </Avatar>
@@ -746,21 +746,33 @@ function MlModelHealth() {
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground">Accept</p>
-                <Progress value={(info.default_threshold ?? 0.7) * 100} className="h-1.5" />
+                <Progress
+                  value={(info.default_threshold ?? 0.7) * 100}
+                  className="h-1.5"
+                  aria-label="Accept threshold"
+                />
                 <p className="text-xs font-mono text-right">
                   {((info.default_threshold ?? 0.7) * 100).toFixed(0)}%
                 </p>
               </div>
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground">Review</p>
-                <Progress value={(info.review_threshold ?? 0.4) * 100} className="h-1.5" />
+                <Progress
+                  value={(info.review_threshold ?? 0.4) * 100}
+                  className="h-1.5"
+                  aria-label="Review threshold"
+                />
                 <p className="text-xs font-mono text-right">
                   {((info.review_threshold ?? 0.4) * 100).toFixed(0)}%
                 </p>
               </div>
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground">Reject</p>
-                <Progress value={(info.reject_threshold ?? 0.15) * 100} className="h-1.5" />
+                <Progress
+                  value={(info.reject_threshold ?? 0.15) * 100}
+                  className="h-1.5"
+                  aria-label="Reject threshold"
+                />
                 <p className="text-xs font-mono text-right">
                   {((info.reject_threshold ?? 0.15) * 100).toFixed(0)}%
                 </p>

@@ -96,7 +96,7 @@ function UserRow({
             onValueChange={(v) => onRoleChange(user.id, v)}
             disabled={processing}
           >
-            <SelectTrigger className="h-8 w-[140px] text-xs">
+            <SelectTrigger className="h-8 w-[140px] text-xs" aria-label={`Role for ${user.full_name}`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -239,7 +239,7 @@ export default function AdminUsersPage() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="h-9 w-[140px] text-sm">
+          <SelectTrigger className="h-9 w-[140px] text-sm" aria-label="Role filter">
             <SelectValue placeholder="All roles" />
           </SelectTrigger>
           <SelectContent>

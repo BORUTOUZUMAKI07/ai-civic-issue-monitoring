@@ -240,6 +240,7 @@ export default function IssueDetailPage({ params }: { params: Promise<{ id: stri
                     <Progress
                       value={Math.round(issue.confidence * 100)}
                       className="flex-1"
+                      aria-label="Detection confidence"
                     />
                     <span className="text-sm font-semibold">
                       {(issue.confidence * 100).toFixed(0)}%
@@ -278,6 +279,7 @@ export default function IssueDetailPage({ params }: { params: Promise<{ id: stri
                                 <Progress
                                   value={Math.round(prob * 100)}
                                   className="flex-1 h-1.5"
+                                  aria-label={`${label.replace(/_/g, " ")} probability`}
                                 />
                                 <span className="w-10 text-right text-xs font-mono text-muted-foreground">
                                   {(prob * 100).toFixed(0)}%
@@ -337,7 +339,7 @@ export default function IssueDetailPage({ params }: { params: Promise<{ id: stri
                   value={selectedEngineer}
                   onValueChange={setSelectedEngineer}
                 >
-                  <SelectTrigger className="h-9 text-sm">
+                  <SelectTrigger className="h-9 text-sm" aria-label="Engineer">
                     <SelectValue placeholder="Select an engineer..." />
                   </SelectTrigger>
                   <SelectContent>

@@ -122,7 +122,7 @@ function IssueRow({ issue, wardName }: { issue: Issue; wardName: string }) {
             {wardName}
           </span>
           <span>{formatDate(issue.created_at)}</span>
-          <span className="text-muted-foreground/70">
+          <span className="text-muted-foreground">
             Confidence {(issue.confidence * 100).toFixed(0)}%
           </span>
         </div>
@@ -480,7 +480,7 @@ export default function IssuesPage() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-[180px]">
+          <SelectTrigger className="w-[180px]" aria-label="Status filter">
             <SelectValue placeholder="All statuses" />
           </SelectTrigger>
           <SelectContent>
@@ -500,7 +500,7 @@ export default function IssuesPage() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-[180px]">
+          <SelectTrigger className="w-[180px]" aria-label="Type filter">
             <SelectValue placeholder="All types" />
           </SelectTrigger>
           <SelectContent>

@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { SortHeaders } from "@/components/shared/sort-headers"
 
 describe("UI Components", () => {
   describe("Button", () => {
@@ -48,6 +49,22 @@ describe("UI Components", () => {
     it("renders with variant", () => {
       render(<Badge variant="destructive">Error</Badge>)
       expect(screen.getByText("Error")).toBeInTheDocument()
+    })
+  })
+
+  describe("SortHeaders", () => {
+    it("uses a high-contrast active colour in both themes", () => {
+      render(
+        <SortHeaders
+          options={[{ key: "newest", label: "Newest" }]}
+          sort="newest"
+          order="desc"
+          onChange={() => {}}
+        />
+      )
+      const active = screen.getByRole("button", { name: /newest/i })
+      expect(active.className).toContain("text-emerald-700")
+      expect(active.className).toContain("dark:text-emerald-300")
     })
   })
 })

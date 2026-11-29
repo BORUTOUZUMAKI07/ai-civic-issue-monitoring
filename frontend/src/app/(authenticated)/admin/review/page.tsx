@@ -108,7 +108,7 @@ function ReviewRow({
           onValueChange={onChangeType}
           disabled={processing}
         >
-          <SelectTrigger className="h-8 w-[130px] text-xs">
+          <SelectTrigger className="h-8 w-[130px] text-xs" aria-label="Change issue type">
             <SelectValue placeholder="Change type…" />
           </SelectTrigger>
           <SelectContent>
@@ -275,7 +275,7 @@ export default function ReviewQueuePage() {
       {/* Filters + sort */}
       <div className="flex flex-wrap items-center gap-3">
         <Select value={typeFilter} onValueChange={(v) => { setTypeFilter(v); setPage(1); }}>
-          <SelectTrigger className="w-[180px]">
+          <SelectTrigger className="w-[180px]" aria-label="Type filter">
             <SelectValue placeholder="All types" />
           </SelectTrigger>
           <SelectContent>
@@ -289,7 +289,7 @@ export default function ReviewQueuePage() {
         </Select>
 
         <Select value={sevFilter} onValueChange={(v) => { setSevFilter(v); setPage(1); }}>
-          <SelectTrigger className="w-[160px]">
+          <SelectTrigger className="w-[160px]" aria-label="Severity filter">
             <SelectValue placeholder="All severities" />
           </SelectTrigger>
           <SelectContent>

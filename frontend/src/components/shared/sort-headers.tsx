@@ -41,7 +41,7 @@ export function SortHeaders({
             className={cn(
               "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
               active
-                ? "bg-primary/10 text-primary"
+                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >

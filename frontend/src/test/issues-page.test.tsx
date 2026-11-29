@@ -56,6 +56,12 @@ describe("IssuesPage", () => {
     })
   })
 
+  it("gives the status and type filters accessible names", async () => {
+    render(<IssuesPage />, { wrapper })
+    expect(await screen.findByRole("combobox", { name: "Status filter" })).toBeInTheDocument()
+    expect(screen.getByRole("combobox", { name: "Type filter" })).toBeInTheDocument()
+  })
+
   it("stays usable when switching to load-on-scroll after sorting on page one", async () => {
     render(<IssuesPage />, { wrapper })
     await waitFor(() => {
