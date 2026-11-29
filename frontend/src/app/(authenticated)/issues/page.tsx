@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import exifr from "exifr";
-import { useIssues, useUploadIssueMutation, useWards, useMe } from "@/queries/index";
+import { useQueries } from "@tanstack/react-query";
+import { useUploadIssueMutation, useWards, useMe } from "@/queries/index";
 import { useNotifications } from "@/lib/notifications";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -53,7 +54,7 @@ import {
   STATUS_META,
   STATUS_ORDER,
 } from "@/lib/format";
-import type { Issue } from "@/lib/api";
+import { issues, type Issue } from "@/lib/api";
 
 const LocationPicker = dynamic(
   () => import("@/components/maps/LocationPicker").then((m) => m.LocationPicker),
@@ -159,7 +160,6 @@ export default function IssuesPage() {
 
   const queryParams = useMemo(
     () => ({
-      skip: (page - 1) * PAGE_SIZE,
       limit: PAGE_SIZE,
       search: search || undefined,
       status: filterStatus !== "all" ? filterStatus : undefined,
@@ -167,38 +167,34 @@ export default function IssuesPage() {
       sort,
       order,
     }),
-    [page, search, filterStatus, filterType, sort, order]
+    [search, filterStatus, filterType, sort, order]
   );
 
-  const { data, isLoading, isError, error, refetch, isFetching } = useIssues(queryParams);
+  // Scroll mode keeps each loaded page as its own cached query; pager mode
+  // keeps only the selected one. Deriving rows from the results means there is
+  // no accumulated state to sync during render or from an effect -- a
+  // render-phase setState here looped until React threw error #301.
+  const pageIndices = useMemo(
+    () => (loadMode === "scroll" ? Array.from({ length: page }, (_, i) => i + 1) : [page]),
+    [loadMode, page]
+  );
+  const queries = useQueries({
+    queries: pageIndices.map((p) => {
+      const params = { ...queryParams, skip: (p - 1) * PAGE_SIZE };
+      return { queryKey: ["issues", params], queryFn: () => issues.list(params) };
+    }),
+  });
+  const firstPage = queries[0];
+  const isLoading = Boolean(firstPage?.isLoading);
+  const isFetching = queries.some((q) => q.isFetching);
+  const isError = queries.some((q) => q.isError);
+  const error = queries.find((q) => q.isError)?.error;
+  const refetch = () => Promise.all(queries.map((q) => q.refetch()));
+  const items = useMemo(() => queries.flatMap((q) => q.data?.items ?? []), [queries]);
+  const total = firstPage?.data?.total ?? 0;
+
   const uploadMutation = useUploadIssueMutation();
   const { data: wards } = useWards();
-
-  // Accumulated rows for scroll mode. Kept in one state object keyed by the
-  // serialized filter set: a new query replaces it, a page-2 fetch appends.
-  // Adjusting it during render (with a guard) avoids a setState-in-effect
-  // cascade; every filter control already resets `page` when it changes.
-  const filterKey = `${search}|${filterStatus}|${filterType}|${sort}|${order}|${loadMode}`;
-  const [accumulatedState, setAccumulatedState] = useState<{
-    key: string;
-    page: number;
-    items: Issue[];
-  }>({ key: "", page: 0, items: [] });
-  if (loadMode === "scroll" && data) {
-    const current = accumulatedState;
-    if (current.key !== filterKey || page === 1) {
-      setAccumulatedState({ key: filterKey, page, items: data.items });
-    } else if (page > current.page) {
-      const seen = new Set(current.items.map((i) => i.id));
-      setAccumulatedState({
-        key: filterKey,
-        page,
-        items: [...current.items, ...data.items.filter((i) => !seen.has(i.id))],
-      });
-    }
-  }
-  const accumulated =
-    accumulatedState.key === filterKey ? accumulatedState.items : (data?.items ?? []);
 
   const wardName = useCallback(
     (id: number) => wards?.find((w) => w.id === id)?.name ?? `Ward ${id}`,
@@ -399,12 +395,7 @@ export default function IssuesPage() {
     setRejectionReason("");
   };
 
-  const items = useMemo(() => data?.items ?? [], [data]);
-  const total = data?.total ?? 0;
-
-  // Scroll mode renders the accumulated set; pages mode renders the last page.
-  const displayItems = loadMode === "scroll" ? accumulated : items;
-  const hasMore = loadMode === "scroll" && displayItems.length < total;
+  const hasMore = loadMode === "scroll" && items.length < total;
 
   const sentinelRef = useInfiniteScroll(
     () => setPage((p) => p + 1),
@@ -590,7 +581,7 @@ export default function IssuesPage() {
               </div>
             ))}
           </div>
-        ) : displayItems.length === 0 ? (
+        ) : items.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted">
               <Inbox className="h-7 w-7 text-muted-foreground" />
@@ -612,7 +603,7 @@ export default function IssuesPage() {
         ) : (
           <>
             <div className={`divide-y transition-opacity ${isFetching && loadMode === "pages" ? "opacity-60" : ""}`}>
-              {displayItems.map((issue) => (
+              {items.map((issue) => (
                 <IssueRow
                   key={issue.id}
                   issue={issue}
