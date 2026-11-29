@@ -128,16 +128,19 @@ Optional Render variables, only when you actually use those services:
 | `HF_TOKEN` | HuggingFace embeddings. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth. |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub OAuth. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `ALERT_EMAIL_TO` | Password reset and drift alerts. |
+| `RESEND_API_KEY`, `RESEND_FROM` | Preferred HTTPS email delivery. Add the key in Render's secret settings; `RESEND_FROM` must be a sender verified with the provider. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `ALERT_EMAIL_TO` | Fallback SMTP delivery and drift alerts. |
 | `NEW_RELIC_*`, `OTLP_*` | Observability keys above; see `docs/new-relic-alerts.md` for alerts and runbooks. |
 
 > **Render Free cannot send SMTP traffic.** Outbound connections on ports `25`,
 > `465`, and `587` are blocked for Free web services. Setting the variables above
 > makes `GET /health/telemetry` report `auth_services.smtp_configured: true`, but
-> delivery will still fail with `password_reset_email_failed` in the logs. Use a
-> paid Render instance or switch to an HTTPS-based email provider. The public
-> forgot-password response stays generic either way; never log recipient
-> addresses or SMTP credentials when diagnosing this.
+> delivery will still fail with `password_reset_email_failed` in the logs. The
+> supported fix is to configure `RESEND_API_KEY`/`RESEND_FROM`, which uses the
+> provider's HTTPS API and is not affected by the port block; an alternative is
+> a paid Render instance. The public forgot-password response stays generic
+> either way. `GET /health/telemetry` reports only `resend_configured` and
+> `smtp_configured` booleans — never provider keys, hosts, or recipients.
 
 ### Vercel → frontend project
 

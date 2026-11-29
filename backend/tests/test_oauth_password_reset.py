@@ -469,6 +469,8 @@ async def test_send_password_reset_email_reports_delivery_failure(client: AsyncC
         await session.commit()
 
     old_host = settings.SMTP_HOST
+    old_key = settings.RESEND_API_KEY
+    settings.RESEND_API_KEY = ""
     settings.SMTP_HOST = "smtp.example.com"
     try:
         async with AsyncSessionLocal() as session:
@@ -480,11 +482,14 @@ async def test_send_password_reset_email_reports_delivery_failure(client: AsyncC
         event = next(
             record for record in caplog.records if getattr(record, "event_type", None) == "password_reset_email_failed"
         )
+        assert getattr(event, "channel", None) == "smtp"
         assert getattr(event, "smtp_configured", None) is True
+        assert getattr(event, "resend_configured", None) is False
         # The structured event is for operators, not a place to persist addresses.
         assert "delivery-fail@civicpulse.com" not in event.getMessage()
     finally:
         settings.SMTP_HOST = old_host
+        settings.RESEND_API_KEY = old_key
 
 
 @pytest.mark.asyncio

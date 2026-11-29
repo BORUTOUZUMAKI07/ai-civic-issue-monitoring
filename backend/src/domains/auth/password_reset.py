@@ -7,7 +7,7 @@ from uuid import uuid4
 import jwt
 
 from src.core.config import settings
-from src.core.email import send_email, smtp_configured
+from src.core.email import email_channel, resend_configured, send_email, smtp_configured
 from src.core.security import _standard_claims, hash_password_async
 from src.core.security_store import consume_one_time, mark_revoked
 from src.domains.users.repositories.user_repository import UserRepository
@@ -83,12 +83,22 @@ async def send_password_reset_email(db, email: str) -> bool:
         # caller and the logs must not claim a delivery that never happened.
         logger.error(
             "password_reset: failed to send a reset email to a registered address",
-            extra={"event_type": "password_reset_email_failed", "smtp_configured": smtp_configured()},
+            extra={
+                "event_type": "password_reset_email_failed",
+                "channel": email_channel(),
+                "resend_configured": resend_configured(),
+                "smtp_configured": smtp_configured(),
+            },
         )
         return False
     logger.info(
         "password_reset: reset email delivered",
-        extra={"event_type": "password_reset_email_sent", "smtp_configured": smtp_configured()},
+        extra={
+            "event_type": "password_reset_email_sent",
+            "channel": email_channel(),
+            "resend_configured": resend_configured(),
+            "smtp_configured": smtp_configured(),
+        },
     )
     return True
 

@@ -192,6 +192,12 @@ class Settings(BaseSettings):
     GOOGLE_CLIENT_SECRET: str = ""
     GITHUB_CLIENT_ID: str = ""
     GITHUB_CLIENT_SECRET: str = ""
+    # --- Email delivery (HTTPS first, SMTP fallback) ---
+    # Render Free blocks outbound SMTP ports 25/465/587, so an HTTPS provider is
+    # the reliable production path. The key is injected as a Render secret; it is
+    # never logged or exposed through /health/telemetry (only a boolean is).
+    RESEND_API_KEY: str = ""
+    RESEND_FROM: str = ""
     # --- SMTP (outbound email) ---
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587

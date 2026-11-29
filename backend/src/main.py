@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 import src.models  # noqa: F401 — register every ORM model on Base.metadata
 from src.core.config import settings
 from src.core.database import check_db_health, engine, init_db
-from src.core.email import smtp_configured
+from src.core.email import resend_configured, smtp_configured
 from src.core.mongodb import init_mongodb
 from src.core.observability import (
     get_startup_telemetry_status,
@@ -248,7 +248,10 @@ def create_app(lifespan_override=None):
                 # deliberately generic, so this is how an operator can tell
                 # whether outbound mail was even available. Never expose SMTP
                 # hosts, users, credentials, or recipient addresses here.
-                "auth_services": {"smtp_configured": smtp_configured()},
+                "auth_services": {
+                    "resend_configured": resend_configured(),
+                    "smtp_configured": smtp_configured(),
+                },
             },
         )
 
