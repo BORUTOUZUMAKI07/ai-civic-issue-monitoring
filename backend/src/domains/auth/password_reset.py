@@ -7,7 +7,7 @@ from uuid import uuid4
 import jwt
 
 from src.core.config import settings
-from src.core.email import email_channel, resend_configured, send_email, smtp_configured
+from src.core.email import email_channel, gmail_configured, send_email
 from src.core.security import _standard_claims, hash_password_async
 from src.core.security_store import consume_one_time, mark_revoked
 from src.domains.users.repositories.user_repository import UserRepository
@@ -86,8 +86,7 @@ async def send_password_reset_email(db, email: str) -> bool:
             extra={
                 "event_type": "password_reset_email_failed",
                 "channel": email_channel(),
-                "resend_configured": resend_configured(),
-                "smtp_configured": smtp_configured(),
+                "gmail_configured": gmail_configured(),
             },
         )
         return False
@@ -96,8 +95,7 @@ async def send_password_reset_email(db, email: str) -> bool:
         extra={
             "event_type": "password_reset_email_sent",
             "channel": email_channel(),
-            "resend_configured": resend_configured(),
-            "smtp_configured": smtp_configured(),
+            "gmail_configured": gmail_configured(),
         },
     )
     return True

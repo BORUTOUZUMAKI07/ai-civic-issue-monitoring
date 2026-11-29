@@ -388,21 +388,16 @@ def test_password_reset_token_rejects_garbage() -> None:
 @pytest.mark.asyncio
 async def test_forgot_password_unknown_email_soft_success(client: AsyncClient) -> None:
     # For an unknown email we return soft success so account existence is not
-    # revealed; SMTP is not even attempted here.
-    old_host = settings.SMTP_HOST
-    settings.SMTP_HOST = ""
-    try:
-        response = await client.post(
-            "/api/v1/auth/forgot-password",
-            json={"email": "anyone@civicpulse.com"},
-        )
-        assert response.status_code == 200
-    finally:
-        settings.SMTP_HOST = old_host
+    # revealed; no Gmail API call is attempted.
+    response = await client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": "anyone@civicpulse.com"},
+    )
+    assert response.status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_forgot_password_existing_user_smtp_failure(client: AsyncClient) -> None:
+async def test_forgot_password_existing_user_delivery_failure(client: AsyncClient) -> None:
     # A known address whose mail cannot be delivered must look *identical* to
     # an unknown address. The earlier behaviour raised 400 here while returning
     # 200 for an unregistered address, which turned this endpoint into an
@@ -430,24 +425,23 @@ async def test_forgot_password_existing_user_smtp_failure(client: AsyncClient) -
         )
         await session.commit()
 
-    old_host = settings.SMTP_HOST
-    settings.SMTP_HOST = "smtp.example.com"
-    try:
-        with patch("src.domains.auth.password_reset.send_email", return_value=False) as fake_send:
-            response = await client.post(
-                "/api/v1/auth/forgot-password",
-                json={"email": "existing@civicpulse.com"},
-            )
-        assert response.status_code == 200
-        assert response.json() == {"detail": "If that email is registered, a reset link has been sent."}
-        assert fake_send.called
-    finally:
-        settings.SMTP_HOST = old_host
+    with patch("src.domains.auth.password_reset.send_email", return_value=False) as fake_send:
+        response = await client.post(
+            "/api/v1/auth/forgot-password",
+            json={"email": "existing@civicpulse.com"},
+        )
+    assert response.status_code == 200
+    assert response.json() == {"detail": "If that email is registered, a reset link has been sent."}
+    assert fake_send.called
 
 
 @pytest.mark.asyncio
-async def test_send_password_reset_email_reports_delivery_failure(client: AsyncClient, caplog) -> None:
+async def test_send_password_reset_email_reports_delivery_failure(
+    client: AsyncClient, caplog, monkeypatch
+) -> None:
     """A failed send must be observable; the public response stays generic."""
+    from unittest.mock import patch
+
     from src.core.database import AsyncSessionLocal, engine
     from src.domains.users.models.user import User, UserRole
     from src.models.base import Base
@@ -468,28 +462,24 @@ async def test_send_password_reset_email_reports_delivery_failure(client: AsyncC
         )
         await session.commit()
 
-    old_host = settings.SMTP_HOST
-    old_key = settings.RESEND_API_KEY
-    settings.RESEND_API_KEY = ""
-    settings.SMTP_HOST = "smtp.example.com"
-    try:
-        async with AsyncSessionLocal() as session:
-            with patch("src.domains.auth.password_reset.send_email", return_value=False) as fake_send:
-                with caplog.at_level(logging.ERROR, logger="civicpulse"):
-                    sent = await send_password_reset_email(session, "delivery-fail@civicpulse.com")
-        assert sent is False
-        assert fake_send.called
-        event = next(
-            record for record in caplog.records if getattr(record, "event_type", None) == "password_reset_email_failed"
-        )
-        assert getattr(event, "channel", None) == "smtp"
-        assert getattr(event, "smtp_configured", None) is True
-        assert getattr(event, "resend_configured", None) is False
-        # The structured event is for operators, not a place to persist addresses.
-        assert "delivery-fail@civicpulse.com" not in event.getMessage()
-    finally:
-        settings.SMTP_HOST = old_host
-        settings.RESEND_API_KEY = old_key
+    monkeypatch.setattr(settings, "GMAIL_REFRESH_TOKEN", "refresh-token-marker")
+    monkeypatch.setattr(settings, "GMAIL_FROM", "sender@example.com")
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "client-id-marker")
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "client-secret-marker")
+
+    async with AsyncSessionLocal() as session:
+        with patch("src.domains.auth.password_reset.send_email", return_value=False) as fake_send:
+            with caplog.at_level(logging.ERROR, logger="civicpulse"):
+                sent = await send_password_reset_email(session, "delivery-fail@civicpulse.com")
+    assert sent is False
+    assert fake_send.called
+    event = next(
+        record for record in caplog.records if getattr(record, "event_type", None) == "password_reset_email_failed"
+    )
+    assert getattr(event, "channel", None) == "gmail"
+    assert getattr(event, "gmail_configured", None) is True
+    # The structured event is for operators, not a place to persist addresses.
+    assert "delivery-fail@civicpulse.com" not in event.getMessage()
 
 
 @pytest.mark.asyncio

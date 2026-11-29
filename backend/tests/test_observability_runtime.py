@@ -70,8 +70,7 @@ async def test_health_telemetry_endpoint_is_diagnostic(client: AsyncClient) -> N
     # Safe booleans only: operators need to see whether outbound mail is
     # available when a reset email "succeeds" but never arrives. No config
     # values, addresses or credentials belong in this probe.
-    assert isinstance(data["auth_services"]["smtp_configured"], bool)
-    assert isinstance(data["auth_services"]["resend_configured"], bool)
+    assert isinstance(data["auth_services"]["gmail_configured"], bool)
 
 
 @pytest.mark.asyncio

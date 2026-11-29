@@ -74,8 +74,9 @@ audit checks when `SMOKE_ADMIN_*` secrets are set. Use a dedicated low-privilege
 smoke account; never put a real user's password in these secrets.
 
 The smoke deliberately does not attempt a real Google/GitHub consent flow or
-send real email: those need interactive provider accounts and a working SMTP
-relay. Verify them separately in the deployed environment.
+send real email: those need interactive provider accounts and a one-time Gmail
+API `gmail.send` authorization. Verify them separately in the deployed
+environment.
 
 ## Seed data and the first admin
 

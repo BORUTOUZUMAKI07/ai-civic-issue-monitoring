@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 import src.models  # noqa: F401 — register every ORM model on Base.metadata
 from src.core.config import settings
 from src.core.database import check_db_health, engine, init_db
-from src.core.email import resend_configured, smtp_configured
+from src.core.email import gmail_configured
 from src.core.mongodb import init_mongodb
 from src.core.observability import (
     get_startup_telemetry_status,
@@ -246,11 +246,10 @@ def create_app(lifespan_override=None):
                 **get_startup_telemetry_status(),
                 # Diagnostic booleans only. A "sent" forgot-password response is
                 # deliberately generic, so this is how an operator can tell
-                # whether outbound mail was even available. Never expose SMTP
-                # hosts, users, credentials, or recipient addresses here.
+                # whether outbound mail was even available. Never expose the
+                # Gmail sender, client secret, refresh token, or recipient here.
                 "auth_services": {
-                    "resend_configured": resend_configured(),
-                    "smtp_configured": smtp_configured(),
+                    "gmail_configured": gmail_configured(),
                 },
             },
         )

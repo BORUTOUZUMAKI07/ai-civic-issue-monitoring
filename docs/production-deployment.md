@@ -126,21 +126,22 @@ Optional Render variables, only when you actually use those services:
 | :--- | :--- |
 | `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_API_KEY` | Groq/OpenAI classifier. Without a key the app falls back to keyword classification. |
 | `HF_TOKEN` | HuggingFace embeddings. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth login. Also reused to refresh the Gmail API mail token; they do **not** grant Gmail access by themselves. |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub OAuth. |
-| `RESEND_API_KEY`, `RESEND_FROM` | Preferred HTTPS email delivery. Add the key in Render's secret settings; `RESEND_FROM` must be a sender verified with the provider. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `ALERT_EMAIL_TO` | Fallback SMTP delivery and drift alerts. |
+| `GMAIL_REFRESH_TOKEN` | One-time refresh token authorized for `https://www.googleapis.com/auth/gmail.send`. Generate with `backend/scripts/gmail_oauth_setup.py`; store only in Render's secret settings. |
+| `GMAIL_FROM` | The authorized Gmail address (or a verified Gmail alias) used in the `From` header. |
 | `NEW_RELIC_*`, `OTLP_*` | Observability keys above; see `docs/new-relic-alerts.md` for alerts and runbooks. |
 
 > **Render Free cannot send SMTP traffic.** Outbound connections on ports `25`,
-> `465`, and `587` are blocked for Free web services. Setting the variables above
-> makes `GET /health/telemetry` report `auth_services.smtp_configured: true`, but
-> delivery will still fail with `password_reset_email_failed` in the logs. The
-> supported fix is to configure `RESEND_API_KEY`/`RESEND_FROM`, which uses the
-> provider's HTTPS API and is not affected by the port block; an alternative is
-> a paid Render instance. The public forgot-password response stays generic
-> either way. `GET /health/telemetry` reports only `resend_configured` and
-> `smtp_configured` booleans — never provider keys, hosts, or recipients.
+> `465`, and `587` are blocked for Free web services, so CivicPulse has no SMTP
+> code path. Password reset and drift alerts use the Gmail API over HTTPS, which
+> avoids those ports. The Gmail API has a free quota but enforces per-user
+> sending limits (a `messages.send` call costs 100 quota units), so high-volume
+> bulk mail is out of scope. No custom domain is required: the message is sent
+> as the Google account that approved `gmail.send`. The public forgot-password
+> response stays generic either way. `GET /health/telemetry` reports only a
+> `gmail_configured` boolean — never the sender, client secret, refresh token,
+> or recipient.
 
 ### Vercel → frontend project
 
@@ -167,8 +168,13 @@ It stores block **references** on deployments, never literal secret values.
 | `CIVICPULSE_MONGO_URI` | `civicpulse-mongo-uri` |
 | `DAGSHUB_TOKEN` | `dagshub-token` |
 | `GITHUB_TOKEN` (or `GH_TOKEN`) | `github-token` |
-| `SMTP_PASS` | `smtp-pass` |
+| `GMAIL_REFRESH_TOKEN` | `gmail-refresh-token` |
+| `GOOGLE_CLIENT_SECRET` | `google-client-secret` |
 | `SLACK_WEBHOOK_URL` | `slack-webhook-url` |
+
+The drift flow also reads three non-secret variables from `prefect/.env`:
+`GOOGLE_CLIENT_ID`, `GMAIL_FROM`, and `ALERT_EMAIL_TO`. They are sent as plain
+job environment variables by `prefect/deploy.py`.
 
 `CIVICPULSE_DB_URI` must be a plain `postgresql://` URI. The Neon pooled URL is
 already in that form and works with the psycopg2 driver Prefect installs.
@@ -404,8 +410,9 @@ admins should be created through the existing admin API.
   `/uploads/issues/...` and `/uploads/resolutions/...` shape, so authenticated
   media viewing is unchanged. Local development without S3 falls back to the
   old multipart path automatically.
-- **OAuth/SMTP:** real consent screens and real mail delivery are still
-  unverified until actual credentials are configured and tested.
+- **OAuth/Gmail API:** real Google login consent and real mail delivery are
+  verified separately from smoke. Gmail sending requires the one-time
+  `gmail.send` consent; the identity-only login consent is not sufficient.
 
 ---
 
@@ -413,7 +420,8 @@ admins should be created through the existing admin API.
 
 Public: frontend URL and backend API URL.
 
-Never public: database, Redis, MongoDB, admin password, `SECRET_KEY`, SMTP
-password, OAuth client secret, object-storage keys, `NEW_RELIC_LICENSE_KEY`, or
-the `OTLP_AUTH_*` pair. A public backend/collector URL is normal; it is not the
-same as exposing the database, and the collector receiver requires Basic auth.
+Never public: database, Redis, MongoDB, admin password, `SECRET_KEY`,
+`GMAIL_REFRESH_TOKEN`, OAuth client secret, object-storage keys,
+`NEW_RELIC_LICENSE_KEY`, or the `OTLP_AUTH_*` pair. A public backend/collector
+URL is normal; it is not the same as exposing the database, and the collector
+receiver requires Basic auth.

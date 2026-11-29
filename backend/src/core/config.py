@@ -192,19 +192,15 @@ class Settings(BaseSettings):
     GOOGLE_CLIENT_SECRET: str = ""
     GITHUB_CLIENT_ID: str = ""
     GITHUB_CLIENT_SECRET: str = ""
-    # --- Email delivery (HTTPS first, SMTP fallback) ---
-    # Render Free blocks outbound SMTP ports 25/465/587, so an HTTPS provider is
-    # the reliable production path. The key is injected as a Render secret; it is
-    # never logged or exposed through /health/telemetry (only a boolean is).
-    RESEND_API_KEY: str = ""
-    RESEND_FROM: str = ""
-    # --- SMTP (outbound email) ---
-    SMTP_HOST: str = ""
-    SMTP_PORT: int = 587
-    SMTP_USER: str = ""
-    SMTP_PASS: str = ""
-    SMTP_FROM: str = "CivicPulse <no-reply@civicpulse.local>"
-    ALERT_EMAIL_TO: str = ""
+    # --- Email delivery (Gmail API over HTTPS) ---
+    # Render Free blocks outbound SMTP ports 25/465/587, so CivicPulse uses the
+    # Gmail API instead. The login OAuth client ID/secret are reused only to
+    # refresh the mail token; GMAIL_REFRESH_TOKEN is a separate one-time token
+    # authorized for https://www.googleapis.com/auth/gmail.send. Secrets are
+    # injected as Render environment variables and are never logged or exposed
+    # through /health/telemetry (only a boolean is).
+    GMAIL_REFRESH_TOKEN: str = ""
+    GMAIL_FROM: str = ""
 
     # --- Password reset ---
     PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 60

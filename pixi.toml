@@ -113,7 +113,7 @@ version = ">=4.8.0"
 extras = ["postgres"]
 
 # --- Outbound resilience: retries with exponential backoff for the OpenAI
-#     classifier and SMTP mailer (see src/core/llm.py, src/core/email.py). ---
+#     classifier and Gmail HTTPS mailer (see src/core/llm.py, src/core/email.py). ---
 [pypi-dependencies.tenacity]
 version = ">=9.0.0"
 

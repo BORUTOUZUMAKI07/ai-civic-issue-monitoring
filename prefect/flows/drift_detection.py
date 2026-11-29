@@ -8,7 +8,7 @@ Monitors:
 Baselines are computed from the first batch of predictions stored in
 ``drift_baselines`` (bootstrapped on first run) instead of hardcoded.
 
-Alerts via Slack webhook and/or SMTP email when drift is detected.
+Alerts via Slack webhook and/or Gmail API (HTTPS) email when drift is detected.
 On HIGH drift, emits ``civicpulse.drift.high`` so the retrain automation
 can pick it up.
 
@@ -16,13 +16,13 @@ Schedule: daily 02:00 UTC.
 """
 from __future__ import annotations
 
+import base64
 import math
 import os
-import smtplib
 import statistics
 from collections import Counter
 from datetime import datetime, timedelta, timezone
-from email.mime.text import MIMEText
+from email.message import EmailMessage
 
 import requests
 from prefect import flow, get_run_logger, task
@@ -261,28 +261,50 @@ def send_alerts(report: dict) -> None:
         except Exception as exc:
             logger.warning("Slack alert failed: %s", exc)
 
-    # ── Email ───────────────────────────────────────────────────────
-    smtp_host = os.getenv("SMTP_HOST", "")
-    smtp_port = int(os.getenv("SMTP_PORT", "587"))
-    smtp_user = os.getenv("SMTP_USER", "")
-    smtp_pass = os.getenv("SMTP_PASS", "")
+    # ── Email (Gmail API over HTTPS) ────────────────────────────────
+    # Prefect Cloud is not on Render Free, but SMTP is removed everywhere so
+    # there is only one mail path to configure and audit.
+    client_id = os.getenv("GOOGLE_CLIENT_ID", "")
+    client_secret = os.getenv("GOOGLE_CLIENT_SECRET", "")
+    refresh_token = os.getenv("GMAIL_REFRESH_TOKEN", "")
+    sender = os.getenv("GMAIL_FROM", "")
     alert_to = os.getenv("ALERT_EMAIL_TO", "")
 
-    if smtp_host and alert_to:
+    if client_id and client_secret and refresh_token and sender and alert_to:
         try:
-            msg = MIMEText(body)
-            msg["Subject"] = title
-            msg["From"] = smtp_user or "civicpulse@alerts"
-            msg["To"] = alert_to
+            token_response = requests.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "refresh_token": refresh_token,
+                    "grant_type": "refresh_token",
+                },
+                timeout=15,
+            )
+            token_response.raise_for_status()
+            access_token = token_response.json().get("access_token")
+            if not access_token:
+                raise RuntimeError("missing Gmail access token")
 
-            with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as s:
-                s.starttls()
-                if smtp_user and smtp_pass:
-                    s.login(smtp_user, smtp_pass)
-                s.sendmail(msg["From"], [alert_to], msg.as_string())
-            logger.info("Email alert sent to %s", alert_to)
-        except Exception as exc:
-            logger.warning("Email alert failed: %s", exc)
+            message = EmailMessage()
+            message["Subject"] = title
+            message["From"] = sender
+            message["To"] = alert_to
+            message.set_content(body)
+            raw = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii").rstrip("=")
+
+            send_response = requests.post(
+                "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+                headers={"Authorization": f"Bearer {access_token}"},
+                json={"raw": raw},
+                timeout=15,
+            )
+            send_response.raise_for_status()
+            logger.info("Email alert sent")
+        except Exception:
+            # Never echo addresses, tokens, or provider exception text.
+            logger.warning("Email alert failed")
 
 
 # ── Auto-retrain trigger ────────────────────────────────────────────────

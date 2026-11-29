@@ -118,7 +118,8 @@ SECRET_JOB_ENV = {
     "CIVICPULSE_MONGO_URI": "civicpulse-mongo-uri",
     "DAGSHUB_TOKEN": "dagshub-token",
     "GITHUB_TOKEN": "github-token",
-    "SMTP_PASS": "smtp-pass",
+    "GMAIL_REFRESH_TOKEN": "gmail-refresh-token",
+    "GOOGLE_CLIENT_SECRET": "google-client-secret",
     "SLACK_WEBHOOK_URL": "slack-webhook-url",
 }
 
@@ -129,10 +130,9 @@ PLAIN_JOB_ENV = {
         "DAGSHUB_USERNAME": os.getenv("DAGSHUB_USERNAME", "ram.atchutratna"),
         "DAGSHUB_REPO": os.getenv("DAGSHUB_REPO", "ai-civic-issue-monitoring"),
         "GITHUB_REPOSITORY": GITHUB_REPOSITORY,
-        # Drift alerting (drift-detection flow)
-        "SMTP_HOST": os.getenv("SMTP_HOST", ""),
-        "SMTP_PORT": os.getenv("SMTP_PORT", ""),
-        "SMTP_USER": os.getenv("SMTP_USER", ""),
+        # Drift alerting (drift-detection flow) via Gmail API over HTTPS
+        "GOOGLE_CLIENT_ID": os.getenv("GOOGLE_CLIENT_ID", ""),
+        "GMAIL_FROM": os.getenv("GMAIL_FROM", ""),
         "ALERT_EMAIL_TO": os.getenv("ALERT_EMAIL_TO", ""),
     }.items()
     if v

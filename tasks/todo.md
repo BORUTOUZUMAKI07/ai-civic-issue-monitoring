@@ -6,4 +6,4 @@
 - [x] Deployment: deployed smoke script/workflow, deploy hook, docs
 - [x] Dependencies: floors, lock refresh, allowlist cleanup
 - [x] Full verification, PR to `github/main`, merge commit
-- [ ] Real deployed smoke (blocked on URL/secrets/provider/SMTP)
+- [ ] Real deployed smoke (blocked on URL/secrets/provider/Gmail consent)
