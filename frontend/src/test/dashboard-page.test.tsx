@@ -17,4 +17,11 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Report an issue")).toBeInTheDocument()
     expect(screen.getByText("Issue Status")).toBeInTheDocument()
   })
+
+  it("uses a high-contrast colour for the Recent Issues link", async () => {
+    render(<DashboardPage />, { wrapper })
+    const link = await screen.findByRole("link", { name: /view all/i })
+    expect(link.className).toContain("text-emerald-700")
+    expect(link.className).toContain("dark:text-emerald-300")
+  })
 })

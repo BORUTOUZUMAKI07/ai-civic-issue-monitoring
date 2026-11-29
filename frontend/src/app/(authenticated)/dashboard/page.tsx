@@ -437,7 +437,12 @@ export default function DashboardPage() {
           <Card className="lg:col-span-7">
             <CardHeader className="flex-row items-center justify-between space-y-0">
               <CardTitle className="text-base">Recent Issues</CardTitle>
-              <Button asChild variant="ghost" size="sm" className="text-primary hover:text-primary">
+              <Button
+                asChild
+                variant="ghost"
+                size="sm"
+                className="text-emerald-700 hover:text-emerald-800 dark:text-emerald-300 dark:hover:text-emerald-200"
+              >
                 <Link href="/issues">
                   View all
                   <ArrowRight className="ml-1 h-4 w-4" />
