@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 from unittest.mock import AsyncMock, patch
 
@@ -19,7 +20,11 @@ from src.domains.auth.oauth import (
     get_provider,
     store_oauth_state,
 )
-from src.domains.auth.password_reset import create_password_reset_token, decode_password_reset_token
+from src.domains.auth.password_reset import (
+    create_password_reset_token,
+    decode_password_reset_token,
+    send_password_reset_email,
+)
 from src.shared.errors import (
     InvalidToken,
     OAuthError,
@@ -436,6 +441,48 @@ async def test_forgot_password_existing_user_smtp_failure(client: AsyncClient) -
         assert response.status_code == 200
         assert response.json() == {"detail": "If that email is registered, a reset link has been sent."}
         assert fake_send.called
+    finally:
+        settings.SMTP_HOST = old_host
+
+
+@pytest.mark.asyncio
+async def test_send_password_reset_email_reports_delivery_failure(client: AsyncClient, caplog) -> None:
+    """A failed send must be observable; the public response stays generic."""
+    from src.core.database import AsyncSessionLocal, engine
+    from src.domains.users.models.user import User, UserRole
+    from src.models.base import Base
+
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    async with AsyncSessionLocal() as session:
+        session.add(
+            User(
+                id=1000,
+                email="delivery-fail@civicpulse.com",
+                password_hash="unused",
+                full_name="Delivery Failure",
+                role=UserRole.field_worker,
+                is_active=True,
+            )
+        )
+        await session.commit()
+
+    old_host = settings.SMTP_HOST
+    settings.SMTP_HOST = "smtp.example.com"
+    try:
+        async with AsyncSessionLocal() as session:
+            with patch("src.domains.auth.password_reset.send_email", return_value=False) as fake_send:
+                with caplog.at_level(logging.ERROR, logger="civicpulse"):
+                    sent = await send_password_reset_email(session, "delivery-fail@civicpulse.com")
+        assert sent is False
+        assert fake_send.called
+        event = next(
+            record for record in caplog.records if getattr(record, "event_type", None) == "password_reset_email_failed"
+        )
+        assert getattr(event, "smtp_configured", None) is True
+        # The structured event is for operators, not a place to persist addresses.
+        assert "delivery-fail@civicpulse.com" not in event.getMessage()
     finally:
         settings.SMTP_HOST = old_host
 

@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 import src.models  # noqa: F401 — register every ORM model on Base.metadata
 from src.core.config import settings
 from src.core.database import check_db_health, engine, init_db
+from src.core.email import smtp_configured
 from src.core.mongodb import init_mongodb
 from src.core.observability import (
     get_startup_telemetry_status,
@@ -239,7 +240,17 @@ def create_app(lifespan_override=None):
         # Diagnostic only: observability is fail-open, so a broken sink must not
         # remove a working instance from rotation. Alerts read the matching
         # structured startup_telemetry_verification event instead.
-        return JSONResponse(status_code=200, content=get_startup_telemetry_status())
+        return JSONResponse(
+            status_code=200,
+            content={
+                **get_startup_telemetry_status(),
+                # Diagnostic booleans only. A "sent" forgot-password response is
+                # deliberately generic, so this is how an operator can tell
+                # whether outbound mail was even available. Never expose SMTP
+                # hosts, users, credentials, or recipient addresses here.
+                "auth_services": {"smtp_configured": smtp_configured()},
+            },
+        )
 
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(issues_router, prefix="/api/v1")
