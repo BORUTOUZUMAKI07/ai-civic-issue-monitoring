@@ -415,7 +415,10 @@ function AddEngineerDialog({
   engineerUserIds: Set<number>;
   wards: Array<{ id: number; name: string }>;
 }) {
-  const { data: usersData } = useAdminUsers({ limit: 100 });
+  // The dialog stays mounted so its open/close transition can animate. Fetch
+  // the admin-only user list only once it is actually opened (admins only), so
+  // field workers do not get a 403 in the console on every engineers page load.
+  const { data: usersData } = useAdminUsers({ limit: 100 }, { enabled: open });
   const users = (usersData?.items ?? []).filter(
     (u) => u.role !== "admin" && !engineerUserIds.has(u.id)
   );
