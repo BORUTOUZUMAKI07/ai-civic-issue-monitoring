@@ -500,7 +500,7 @@ async def test_oauth_callback_hands_off_one_time_code_and_exchanges(client: Asyn
         ):
             response = await client.get(
                 f"/api/v1/auth/oauth/google/callback?code=fake&state={state_id}",
-                cookies={"oauth_state": nonce},
+                cookies={f"oauth_state_{state_id}": nonce},
                 follow_redirects=False,
             )
         assert response.status_code == 200
@@ -516,7 +516,7 @@ async def test_oauth_callback_hands_off_one_time_code_and_exchanges(client: Asyn
         set_cookie = "; ".join(response.headers.get_list("set-cookie", []))
         assert "access_token=" not in set_cookie
         assert "refresh_token=" not in set_cookie
-        assert "oauth_state=" in set_cookie and "Max-Age=0" in set_cookie
+        assert f"oauth_state_{state_id}=" in set_cookie and "Max-Age=0" in set_cookie
 
         exchanged = await client.post(
             "/api/v1/auth/oauth/exchange", json={"code": handoff}
@@ -538,6 +538,38 @@ async def test_oauth_callback_hands_off_one_time_code_and_exchanges(client: Asyn
         settings.GOOGLE_CLIENT_ID = old_google_id
         settings.GOOGLE_CLIENT_SECRET = old_google_secret
         settings.FRONTEND_URL = old_frontend
+
+
+@pytest.mark.asyncio
+async def test_oauth_callback_accepts_legacy_cookie_for_inflight_flow(client: AsyncClient) -> None:
+    """A callback started before the scoped-cookie deploy must still complete."""
+    old_google_id = settings.GOOGLE_CLIENT_ID
+    old_google_secret = settings.GOOGLE_CLIENT_SECRET
+    settings.GOOGLE_CLIENT_ID = "client-123"
+    settings.GOOGLE_CLIENT_SECRET = "secret-abc"
+    state_id, _verifier, nonce = await store_oauth_state("google", "/dashboard")
+    try:
+        with patch(
+            "src.domains.auth.oauth.OAuthProvider.fetch_user",
+            new=AsyncMock(
+                return_value={
+                    "provider": "google",
+                    "provider_id": "legacy-123",
+                    "email": "legacy@civicpulse.com",
+                    "name": "Legacy Flow",
+                    "verified": True,
+                }
+            ),
+        ):
+            response = await client.get(
+                f"/api/v1/auth/oauth/google/callback?code=legacy&state={state_id}",
+                cookies={"oauth_state": nonce},
+                follow_redirects=False,
+            )
+        assert response.status_code == 200
+    finally:
+        settings.GOOGLE_CLIENT_ID = old_google_id
+        settings.GOOGLE_CLIENT_SECRET = old_google_secret
 
 
 @pytest.mark.asyncio
@@ -614,8 +646,14 @@ async def test_oauth_authorize_pages_to_provider_and_binds_session(client: Async
         # Force Google to always show the account chooser AND the consent
         # ("continue") page, even for previously-authorized test users.
         assert "prompt=select_account+consent" in body
+        state_match = re.search(r"[?&]state=([A-Za-z0-9_-]{16,128})", body)
+        assert state_match is not None
+        state_id = state_match.group(1)
         set_cookie = "; ".join(response.headers.get_list("set-cookie", []))
-        assert "oauth_state=" in set_cookie
+        # The nonce cookie is scoped to this state so a second sign-in cannot
+        # overwrite it before the first callback returns.
+        assert f"oauth_state_{state_id}=" in set_cookie
+        assert "oauth_state=" not in set_cookie
         assert "HttpOnly" in set_cookie
     finally:
         settings.GOOGLE_CLIENT_ID = old_google_id
@@ -655,6 +693,62 @@ async def test_oauth_authorize_navigates_with_raw_query_separators(client: Async
         meta = re.search(r'content="0;url=([^"]+)"', body)
         assert meta is not None, "authorize page must carry a meta refresh fallback"
         assert "&amp;" in meta.group(1)
+    finally:
+        settings.GOOGLE_CLIENT_ID = old_google_id
+        settings.GOOGLE_CLIENT_SECRET = old_google_secret
+
+
+@pytest.mark.asyncio
+async def test_concurrent_oauth_flows_keep_their_own_state_cookies(client: AsyncClient) -> None:
+    """Starting GitHub after Google must not invalidate the Google callback.
+
+    The old flow stored every nonce under one `oauth_state` cookie, so the
+    second authorize silently overwrote the first. Both callbacks then compared
+    their state bundle against the newer nonce and failed with
+    "Invalid OAuth state".
+    """
+    old_google_id = settings.GOOGLE_CLIENT_ID
+    old_google_secret = settings.GOOGLE_CLIENT_SECRET
+    settings.GOOGLE_CLIENT_ID = "client-123"
+    settings.GOOGLE_CLIENT_SECRET = "secret-abc"
+    flows: list[tuple[str, str]] = []
+    try:
+        for _ in range(2):
+            response = await client.get("/api/v1/auth/oauth/google/authorize", follow_redirects=False)
+            state_match = re.search(r"[?&]state=([A-Za-z0-9_-]{16,128})", response.text)
+            assert state_match is not None
+            state_id = state_match.group(1)
+            set_cookie = "; ".join(response.headers.get_list("set-cookie", []))
+            cookie_match = re.search(rf"oauth_state_{re.escape(state_id)}=([A-Za-z0-9_-]+)", set_cookie)
+            assert cookie_match is not None
+            flows.append((state_id, cookie_match.group(1)))
+
+        assert flows[0] != flows[1]
+
+        profiles = [
+            {
+                "provider": "google",
+                "provider_id": f"concurrent-{i}",
+                "email": f"concurrent-{i}@civicpulse.com",
+                "name": f"Concurrent User {i}",
+                "verified": True,
+            }
+            for i in range(2)
+        ]
+        with patch(
+            "src.domains.auth.oauth.OAuthProvider.fetch_user",
+            new=AsyncMock(side_effect=profiles),
+        ):
+            responses = []
+            for i, (state_id, nonce) in enumerate(flows):
+                responses.append(
+                    await client.get(
+                        f"/api/v1/auth/oauth/google/callback?code=concurrent-{i}&state={state_id}",
+                        cookies={f"oauth_state_{state_id}": nonce},
+                        follow_redirects=False,
+                    )
+                )
+        assert [r.status_code for r in responses] == [200, 200]
     finally:
         settings.GOOGLE_CLIENT_ID = old_google_id
         settings.GOOGLE_CLIENT_SECRET = old_google_secret

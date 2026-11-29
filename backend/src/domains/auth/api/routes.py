@@ -310,8 +310,11 @@ async def oauth_authorize(
     from fastapi.responses import HTMLResponse
 
     html_response = HTMLResponse(content=html, status_code=200, headers={"Cache-Control": "no-store"})
+    # Scope the CSRF nonce cookie to this state ID. A single shared cookie is
+    # overwritten by a second authorize (Google then GitHub), so the first
+    # callback compares its bundle against the newer flow's nonce and fails.
     html_response.set_cookie(
-        "oauth_state",
+        f"oauth_state_{state_id}",
         nonce,
         max_age=600,
         httponly=True,
@@ -339,7 +342,13 @@ async def oauth_callback(
     bundle = await consume_oauth_state(provider, state)
     redirect_target = bundle["redirect"]
 
-    cookie_nonce = request.cookies.get("oauth_state")
+    # `state` has already been validated by consume_oauth_state(), so it is safe
+    # to use as part of the cookie name. The legacy cookie is accepted only for
+    # authorize responses issued before the state-scoped cookie shipped; those
+    # flows remain valid for ten minutes after a rolling deploy.
+    cookie_nonce = request.cookies.get(f"oauth_state_{state}")
+    if cookie_nonce is None:
+        cookie_nonce = request.cookies.get("oauth_state")
     if not cookie_nonce or not secrets.compare_digest(cookie_nonce, bundle["nonce"]):
         raise OAuthStateInvalid()
 
@@ -376,6 +385,9 @@ async def oauth_callback(
     from fastapi.responses import HTMLResponse
 
     html_response = HTMLResponse(content=html, status_code=200, headers={"Cache-Control": "no-store"})
+    html_response.delete_cookie(
+        f"oauth_state_{state}", path="/", httponly=True, samesite="lax", secure=settings.COOKIE_SECURE
+    )
     html_response.delete_cookie("oauth_state", path="/", httponly=True, samesite="lax", secure=settings.COOKIE_SECURE)
     return html_response
 

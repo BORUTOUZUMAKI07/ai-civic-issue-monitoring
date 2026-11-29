@@ -382,22 +382,45 @@ describe("proxy: body size ceilings", () => {
 })
 
 describe("proxy: cookie relay", () => {
-  it("forwards oauth_state to the OAuth callback", async () => {
-    // The callback compares this cookie (set on the authorize response) against
-    // the nonce inside the signed state. Dropping it made every OAuth sign-in
-    // end at "Invalid OAuth state".
+  it("forwards only the oauth_state cookie bound to the callback's state", async () => {
+    // A single `oauth_state` cookie broke concurrent sign-ins: starting Google
+    // and then GitHub overwrote the first flow's nonce, so the first callback
+    // failed with "Invalid OAuth state". Each authorize now sets a state-scoped
+    // cookie, and the proxy must relay exactly that one.
+    const state = "state_abc123456789"
     fetchMock.mockResolvedValue(jsonRes({ ok: true }))
     const { GET } = await loadHandlers()
 
     await GET(
-      cookieReq(`${API}/auth/oauth/google/callback?code=x&state=y`, {
-        oauth_state: "nonce-abc",
+      cookieReq(`${API}/auth/oauth/google/callback?code=x&state=${state}`, {
+        [`oauth_state_${state}`]: "nonce-abc",
+        oauth_state_other123456: "nonce-other",
+        oauth_state: "stale-nonce",
       }),
       ctx("auth", "oauth", "google", "callback"),
     )
 
     const headers = fetchMock.mock.calls[0][1].headers as Record<string, string>
-    expect(headers.Cookie).toContain("oauth_state=nonce-abc")
+    expect(headers.Cookie).toContain(`oauth_state_${state}=nonce-abc`)
+    expect(headers.Cookie).not.toContain("nonce-other")
+    expect(headers.Cookie).not.toContain("stale-nonce")
+  })
+
+  it("falls back to the legacy oauth_state cookie for an in-flight flow", async () => {
+    // Authorize responses deployed before the state-scoped cookie change are
+    // still valid for ten minutes; those browsers only hold the legacy cookie.
+    fetchMock.mockResolvedValue(jsonRes({ ok: true }))
+    const { GET } = await loadHandlers()
+
+    await GET(
+      cookieReq(`${API}/auth/oauth/github/callback?code=x&state=state_legacy1234`, {
+        oauth_state: "nonce-legacy",
+      }),
+      ctx("auth", "oauth", "github", "callback"),
+    )
+
+    const headers = fetchMock.mock.calls[0][1].headers as Record<string, string>
+    expect(headers.Cookie).toContain("oauth_state=nonce-legacy")
   })
 
   it("does not leak oauth_state to unrelated routes", async () => {

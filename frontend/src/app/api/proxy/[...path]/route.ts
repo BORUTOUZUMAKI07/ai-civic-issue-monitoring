@@ -161,19 +161,30 @@ const RELAYED_CLIENT_HEADERS = ["idempotency-key", "x-correlation-id"]
  * Exactly like the refresh token above, these are relayed only to the handlers
  * that actually read them rather than on every proxied request.
  *
- * `oauth_state` is the one-time nonce the authorize response sets to bind the
- * OAuth flow to this browser. The callback compares it against the nonce inside
- * the signed `state` (the login-CSRF guard). The proxy used to build the
- * backend `Cookie` header from `access_token` alone, so this cookie was dropped
- * on the way in and every callback failed with "Invalid OAuth state" — the flow
- * could never complete.
+ * `oauth_state_<state>` is the one-time nonce the authorize response sets to
+ * bind an OAuth flow to this browser. The callback compares it against the
+ * nonce inside the server-side state bundle (the login-CSRF guard). The proxy
+ * used to build the backend `Cookie` header from `access_token` alone, so this
+ * cookie was dropped and every callback failed with "Invalid OAuth state".
+ *
+ * The cookie is now scoped to the state ID: a single `oauth_state` cookie was
+ * overwritten when a user started two sign-ins (e.g. Google then GitHub), so
+ * the first callback no longer matched its own nonce. Only the callback's own
+ * cookie crosses the proxy; the legacy name remains as a short-lived fallback
+ * for authorize responses issued before the scoped cookie shipped.
  */
-function extraCookiesFor(key: string): string[] {
-  // Only the OAuth *callback* reads `oauth_state`; the sibling
+function extraCookiesFor(key: string, request: NextRequest): string[] {
+  // Only the OAuth *callback* reads the state cookie; the sibling
   // `authorize`/`providers` routes are GETs that ignore it, so scoping to the
   // exact callback path keeps it off them.
-  if (key.startsWith("auth/oauth/") && key.endsWith("/callback")) return ["oauth_state"]
-  return []
+  if (!key.startsWith("auth/oauth/") || !key.endsWith("/callback")) return []
+
+  const state = request.nextUrl.searchParams.get("state") ?? ""
+  if (/^[A-Za-z0-9_-]{16,128}$/.test(state)) {
+    const scoped = `oauth_state_${state}`
+    if (request.cookies.get(scoped)?.value) return [scoped]
+  }
+  return ["oauth_state"]
 }
 
 /**
@@ -261,7 +272,7 @@ async function proxy(request: NextRequest, context: RouteContext) {
     const cookieParts: string[] = []
     if (accessToken) cookieParts.push(`access_token=${accessToken}`)
     if (refreshToken && NEEDS_REFRESH.has(key)) cookieParts.push(`refresh_token=${refreshToken}`)
-    for (const name of extraCookiesFor(key)) {
+    for (const name of extraCookiesFor(key, request)) {
       const value = request.cookies.get(name)?.value
       if (value) cookieParts.push(`${name}=${value}`)
     }
