@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react"
 
 type CapturedProps = {
   initial: Record<string, unknown>
+  animate: Record<string, unknown>
   whileInView: Record<string, unknown>
   viewport: Record<string, unknown>
   transition: Record<string, unknown>
@@ -33,6 +34,9 @@ describe("ScrollReveal", () => {
     expect(captured).toHaveLength(1)
     expect(captured[0].viewport).toEqual({ once: false, margin: "-80px" })
     expect(captured[0].initial).toEqual({ opacity: 0, y: 20 })
+    // Explicit `animate` is the state Motion returns to when the element
+    // leaves the viewport; without it the next entry stays revealed.
+    expect(captured[0].animate).toEqual({ opacity: 0, y: 20 })
     expect(captured[0].whileInView).toEqual({ opacity: 1, y: 0 })
   })
 })
