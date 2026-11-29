@@ -36,7 +36,7 @@ _RETRYABLE_SMTP: tuple[type[Exception], ...] = (
 )
 
 
-def _log_email_retry(retry_state) -> None:
+def _log_email_retry(retry_state: tenacity.RetryCallState) -> None:
     """Log a retry without echoing the exception, which may contain SMTP config."""
     logger.warning(
         "Retrying email delivery",
