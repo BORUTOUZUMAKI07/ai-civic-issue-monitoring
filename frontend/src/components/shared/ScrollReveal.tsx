@@ -14,7 +14,9 @@ export function ScrollReveal({ children, delay = 0, className = "" }: ScrollReve
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
+      // Replay on every re-entry: `once: true` made sections appear instantly
+      // after the first pass, so scrolling back down felt visually broken.
+      viewport={{ once: false, margin: "-80px" }}
       transition={{ duration: 0.5, delay }}
       className={className}
     >
