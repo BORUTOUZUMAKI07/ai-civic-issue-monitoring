@@ -8,7 +8,9 @@ import type { NextConfig } from "next";
 //
 // `connect-src` allows `ws:`/`wss:` on purpose: the live issues feed opens a
 // WebSocket to whatever backend `NEXT_PUBLIC_API_URL` points at, which is a
-// different origin from the web app in development.
+// different origin from the web app in development. It also allows the Neon
+// object-storage host: issue photos are PUT directly to a presigned S3 URL,
+// so without it the browser blocks reporting before the handoff to the API.
 const isProd = process.env.NODE_ENV === "production";
 
 const contentSecurityPolicy = [
@@ -22,7 +24,7 @@ const contentSecurityPolicy = [
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
   "script-src 'self' 'unsafe-inline'",
-  "connect-src 'self' ws: wss:",
+  "connect-src 'self' ws: wss: https://*.storage.c-9.us-east-2.aws.neon.tech",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   ...(isProd ? ["upgrade-insecure-requests"] : []),
