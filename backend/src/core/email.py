@@ -27,7 +27,7 @@ from src.core.config import settings
 
 logger = logging.getLogger("civicpulse")
 
-_GMAIL_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
+_GOOGLE_OAUTH_EXCHANGE_URL = "https://oauth2.googleapis.com/token"
 _GMAIL_SEND_ENDPOINT = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
 _GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.send"
 
@@ -66,7 +66,7 @@ def _is_retryable_gmail(exception: BaseException) -> bool:
 def _fetch_access_token(client: httpx.Client) -> str:
     """Exchange the mail refresh token for a Gmail API access token."""
     response = client.post(
-        _GMAIL_TOKEN_ENDPOINT,
+        _GOOGLE_OAUTH_EXCHANGE_URL,
         data={
             "client_id": settings.GOOGLE_CLIENT_ID,
             "client_secret": settings.GOOGLE_CLIENT_SECRET,
