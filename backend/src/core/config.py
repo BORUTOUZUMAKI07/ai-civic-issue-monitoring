@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Optional
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The backend's own env file, resolved relative to *this package* rather than the
@@ -51,6 +51,17 @@ class Settings(BaseSettings):
     POSTGRES_PORT: int = 5432
 
     ASYNC_DATABASE_URI: str = ""
+
+    # SQLAlchemy QueuePool sizing. Production uses Neon's pooled Postgres host,
+    # so keep the app-side pool modest: total connections are roughly
+    # (pool_size + max_overflow) × workers × instances. Lower bounds prevent a
+    # bad env value from turning into a confusing create_engine() failure at
+    # import time; there is deliberately no upper bound so large deployments can
+    # tune deliberately.
+    DB_POOL_SIZE: int = Field(default=10, ge=1)
+    DB_MAX_OVERFLOW: int = Field(default=5, ge=0)
+    DB_POOL_TIMEOUT: float = Field(default=30.0, gt=0)
+    DB_POOL_RECYCLE: int = Field(default=300, ge=1)
 
     @field_validator("ASYNC_DATABASE_URI", mode="before")
     @classmethod

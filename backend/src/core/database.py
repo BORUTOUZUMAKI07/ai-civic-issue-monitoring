@@ -10,28 +10,38 @@ logger = logging.getLogger(__name__)
 
 _RETRY_DELAYS = [1, 2, 4, 8, 16]
 
-connect_args = {}
-if settings.ASYNC_DATABASE_URI.startswith("postgresql"):
-    connect_args["statement_cache_size"] = 0
 
-# Pool sizing is a property of the pool class, not of SQLAlchemy in general.
-# PostgreSQL gets a QueuePool and honours `pool_size`/`max_overflow`; SQLite
-# (the test suite's `sqlite+aiosqlite:///:memory:`) gets a StaticPool, whose
-# constructor accepts neither — passing them raised
-# `TypeError: Invalid argument(s) 'pool_size','max_overflow' sent to
-# create_engine()` at import time, which took out every test module that
-# imported the session factory. Conditional kwargs keep one engine definition
-# correct for both.
-engine_kwargs: dict = {
-    "echo": False,
-    "pool_pre_ping": True,
-    "pool_recycle": 300,
-    "connect_args": connect_args,
-}
-if not settings.ASYNC_DATABASE_URI.startswith("sqlite"):
-    engine_kwargs["pool_size"] = 20
-    engine_kwargs["max_overflow"] = 10
+def build_engine_kwargs(database_uri: str | None = None) -> dict[str, object]:
+    """Return create_engine kwargs for the configured database URI.
 
+    Pool sizing is a property of the pool class, not of SQLAlchemy in general.
+    PostgreSQL gets a QueuePool and honours `pool_size`/`max_overflow`/
+    `pool_timeout`; SQLite (the test suite's `sqlite+aiosqlite:///:memory:`)
+    gets a StaticPool, whose constructor accepts neither. Conditional kwargs
+    keep one engine definition correct for both.
+    """
+    uri = database_uri if database_uri is not None else settings.ASYNC_DATABASE_URI
+
+    connect_args: dict[str, object] = {}
+    if uri.startswith("postgresql"):
+        # Neon/PgBouncer transaction pooling cannot safely reuse named prepared
+        # statements across physical connections.
+        connect_args["statement_cache_size"] = 0
+
+    kwargs: dict[str, object] = {
+        "echo": False,
+        "pool_pre_ping": True,
+        "pool_recycle": settings.DB_POOL_RECYCLE,
+        "connect_args": connect_args,
+    }
+    if not uri.startswith("sqlite"):
+        kwargs["pool_size"] = settings.DB_POOL_SIZE
+        kwargs["max_overflow"] = settings.DB_MAX_OVERFLOW
+        kwargs["pool_timeout"] = settings.DB_POOL_TIMEOUT
+    return kwargs
+
+
+engine_kwargs = build_engine_kwargs()
 engine = create_async_engine(settings.ASYNC_DATABASE_URI, **engine_kwargs)
 
 AsyncSessionLocal = async_sessionmaker(

@@ -131,6 +131,32 @@ Optional Render variables, only when you actually use those services:
 | `GMAIL_REFRESH_TOKEN` | One-time refresh token authorized for `https://www.googleapis.com/auth/gmail.send`. Generate with `backend/scripts/gmail_oauth_setup.py`; store only in Render's secret settings. |
 | `GMAIL_FROM` | The authorized Gmail address (or a verified Gmail alias) used in the `From` header. |
 | `NEW_RELIC_*`, `OTLP_*` | Observability keys above; see `docs/new-relic-alerts.md` for alerts and runbooks. |
+| `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`, `DB_POOL_RECYCLE` | Optional SQLAlchemy pool tuning. Defaults are `10`, `5`, `30`, `300`; leave unset on the current single-worker Render Free service. |
+
+### Database pool tuning
+
+Production uses Neon's pooled Postgres host, so CivicPulse keeps a deliberately
+small app-side SQLAlchemy `QueuePool` in front of it. Default values are
+`DB_POOL_SIZE=10`, `DB_MAX_OVERFLOW=5`, `DB_POOL_TIMEOUT=30`, and
+`DB_POOL_RECYCLE=300`. That is at most **15 connections per process**.
+
+The connection budget is approximately:
+
+```text
+(DB_POOL_SIZE + DB_MAX_OVERFLOW) × workers × instances
+```
+
+Render Free currently runs one uvicorn process on one instance, so the default
+is already above the expected concurrency and does not need changing. If you
+later add workers or instances, lower `DB_POOL_SIZE`/`DB_MAX_OVERFLOW` rather
+than raising them, and keep the total below Neon's connection limit. Invalid
+values (`DB_POOL_SIZE <= 0`, negative overflow, non-positive timeout/recycle)
+fail at startup with a validation error instead of producing a confusing
+`create_engine()` traceback.
+
+`pool_pre_ping` stays enabled and asyncpg prepared statements stay disabled
+(`statement_cache_size=0`) so recycled connections and Neon transaction pooling
+remain safe. These are intentionally not configurable.
 
 > **Render Free cannot send SMTP traffic.** Outbound connections on ports `25`,
 > `465`, and `587` are blocked for Free web services, so CivicPulse has no SMTP
