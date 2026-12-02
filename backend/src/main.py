@@ -19,6 +19,7 @@ import src.models  # noqa: F401 — register every ORM model on Base.metadata
 from src.core.config import settings
 from src.core.database import check_db_health, engine, init_db
 from src.core.email import gmail_configured
+from src.core.http_client import close_http_client, init_http_client
 from src.core.mongodb import init_mongodb
 from src.core.observability import (
     get_startup_telemetry_status,
@@ -312,6 +313,10 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("MongoDB connection failed: %s", e)
 
+    # One process-wide client for high-frequency outbound calls (embeddings).
+    # Creating it opens no sockets, so it needs no fail-open wrapper.
+    await init_http_client()
+
     # Preload the ML model before accepting traffic: the first /issues/upload
     # must never pay the load cost or race another request that is loading.
     # Runs in a worker thread (the load is sync/CPU-bound); fail-open, so a
@@ -327,6 +332,7 @@ async def lifespan(app: FastAPI):
 
     from src.core.mongodb import close_mongodb
 
+    await close_http_client()
     await close_mongodb()
     await engine.dispose()
     shutdown_otlp_log_handler()

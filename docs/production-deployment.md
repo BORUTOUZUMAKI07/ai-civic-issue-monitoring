@@ -132,6 +132,8 @@ Optional Render variables, only when you actually use those services:
 | `GMAIL_FROM` | The authorized Gmail address (or a verified Gmail alias) used in the `From` header. |
 | `NEW_RELIC_*`, `OTLP_*` | Observability keys above; see `docs/new-relic-alerts.md` for alerts and runbooks. |
 | `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`, `DB_POOL_RECYCLE` | Optional SQLAlchemy pool tuning. Defaults are `10`, `5`, `30`, `300`; leave unset on the current single-worker Render Free service. |
+| `REDIS_MAX_CONNECTIONS` | Optional per-process redis-py pool size. Default `20`; leave unset on the current single-worker Render Free service. |
+| `HTTP_CLIENT_TIMEOUT_SECONDS`, `HTTP_CLIENT_CONNECT_TIMEOUT_SECONDS`, `HTTP_CLIENT_MAX_CONNECTIONS`, `HTTP_CLIENT_MAX_KEEPALIVE_CONNECTIONS`, `HTTP_CLIENT_KEEPALIVE_EXPIRY_SECONDS` | Optional shared outbound `httpx.AsyncClient` tuning. Defaults are `10`, `5`, `200`, `50`, `30`; leave unset on the current single-worker Render Free service. |
 
 ### Database pool tuning
 
@@ -157,6 +159,32 @@ fail at startup with a validation error instead of producing a confusing
 `pool_pre_ping` stays enabled and asyncpg prepared statements stay disabled
 (`statement_cache_size=0`) so recycled connections and Neon transaction pooling
 remain safe. These are intentionally not configurable.
+
+### Redis and outbound HTTP pooling
+
+Redis uses one process-wide redis-py pool, sized by `REDIS_MAX_CONNECTIONS`
+(default `20`). Rate limiting, sessions and pub/sub all share it, so the
+connection budget is:
+
+```text
+REDIS_MAX_CONNECTIONS × workers × instances
+```
+
+Keep that total below the Redis plan's connection limit. A non-positive value
+fails at startup rather than silently creating an unusable pool.
+
+High-frequency outbound calls (currently HuggingFace embeddings) reuse one
+process-wide `httpx.AsyncClient` instead of paying a TCP/TLS handshake per
+request. Defaults are a `10s` request timeout, `5s` connect timeout, `200`
+max connections, `50` keep-alive connections and a `30s` keep-alive expiry.
+The embedding call deliberately overrides the request timeout to `30s`, which
+is the pre-pooling behavior; a slow embedding provider therefore cannot make
+the shared pool's default look like a regression.
+
+Email and OAuth HTTP calls stay per-request on purpose: they are rare and
+must not compete with embeddings for the shared pool. `init_http_client()` runs
+once during the app lifespan and `close_http_client()` drains it on shutdown,
+so the pool is owned by the process rather than by each request.
 
 > **Render Free cannot send SMTP traffic.** Outbound connections on ports `25`,
 > `465`, and `587` are blocked for Free web services, so CivicPulse has no SMTP

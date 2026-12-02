@@ -87,7 +87,11 @@ def _build_redis_client() -> Any:
 
     from redis.asyncio import Redis as AsyncRedis
 
-    return AsyncRedis.from_url(settings.REDIS_URL, decode_responses=True)
+    return AsyncRedis.from_url(
+        settings.REDIS_URL,
+        decode_responses=True,
+        max_connections=settings.REDIS_MAX_CONNECTIONS,
+    )
 
 
 redis_client: Any = _build_redis_client()

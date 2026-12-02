@@ -99,6 +99,24 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379"
     UPSTASH_REDIS_REST_URL: Optional[str] = None
     UPSTASH_REDIS_REST_TOKEN: Optional[str] = None
+    # Per-process redis-py connection pool size. Rate limiting, sessions and
+    # pub/sub all share this pool, so keep it large enough for concurrent
+    # requests but bounded across workers/instances to respect the Redis plan's
+    # connection limit. Default 20 matches the sibling projects' production
+    # setting; raise deliberately, not by accident.
+    REDIS_MAX_CONNECTIONS: int = Field(default=20, ge=1)
+
+    # --- Outbound HTTP client (shared httpx.AsyncClient) ---
+    # One process-wide client keeps high-frequency outbound calls (HuggingFace
+    # embeddings today) on warm TCP/TLS connections instead of paying a
+    # handshake per request. Rare email/OAuth calls deliberately stay
+    # per-request so a slow provider cannot pin the shared pool. Defaults follow
+    # the URL-shortener's scale profile; tune to the outbound provider's limits.
+    HTTP_CLIENT_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0)
+    HTTP_CLIENT_CONNECT_TIMEOUT_SECONDS: float = Field(default=5.0, gt=0)
+    HTTP_CLIENT_MAX_CONNECTIONS: int = Field(default=200, ge=1)
+    HTTP_CLIENT_MAX_KEEPALIVE_CONNECTIONS: int = Field(default=50, ge=0)
+    HTTP_CLIENT_KEEPALIVE_EXPIRY_SECONDS: float = Field(default=30.0, gt=0)
 
     # --- Rate Limiting ---
     RATE_LIMIT_IP_CAPACITY: int = 60
