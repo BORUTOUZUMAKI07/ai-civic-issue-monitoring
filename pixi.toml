@@ -19,6 +19,10 @@ certifi = ">=2026.10.19"
 # advisories and conda-forge already carries the fixed build, so pin the floor
 # instead of growing the pip-audit allowlist.
 aiohttp = ">=3.14.5"
+# semver arrives via gto (a dvc transitive) and Prefect. 3.0.4 is affected by
+# CVE-2026-140095 (fixed in 3.1.3); conda-forge carries 3.2.0, so pin the floor
+# rather than allowlist the advisory.
+semver = ">=3.1.3"
 
 [pypi-dependencies]
 # Upper bound is not about our code: Prefect 3.8.x imports
