@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { Label } from "@/components/ui/label"
 import { auth, getErrorMessage } from "@/lib/api"
 import { safeInternalPath } from "@/lib/safe-redirect"
@@ -194,7 +195,7 @@ function LoginForm() {
 
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" placeholder="Enter your password" {...register("password")} className="h-10" />
+              <PasswordInput id="password" placeholder="Enter your password" {...register("password")} className="h-10" />
               {errors.password && <p className="text-xs text-destructive">{errors.password.message}</p>}
             </div>
 

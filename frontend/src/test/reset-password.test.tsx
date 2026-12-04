@@ -37,4 +37,12 @@ describe("ResetPasswordPage", () => {
     // confirmation and the link on it was dead code.
     expect(pushMock).not.toHaveBeenCalled()
   })
+
+  it("lets the user reveal a password field before submitting", () => {
+    render(<ResetPasswordPage />)
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Show password" })[0])
+
+    expect(screen.getByLabelText("New password")).toHaveAttribute("type", "text")
+  })
 })

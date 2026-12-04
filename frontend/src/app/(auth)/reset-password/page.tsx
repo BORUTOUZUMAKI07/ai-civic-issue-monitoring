@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { Label } from "@/components/ui/label"
 import { AuthShell } from "@/components/auth/auth-shell"
 import { auth, getErrorMessage } from "@/lib/api"
@@ -103,9 +103,8 @@ function ResetPasswordForm() {
 
           <div className="space-y-2">
             <Label htmlFor="new_password">New password</Label>
-            <Input
+            <PasswordInput
               id="new_password"
-              type="password"
               placeholder="Min 6 characters"
               {...register("new_password")}
               className="h-10"
@@ -117,9 +116,8 @@ function ResetPasswordForm() {
 
           <div className="space-y-2">
             <Label htmlFor="confirm">Confirm new password</Label>
-            <Input
+            <PasswordInput
               id="confirm"
-              type="password"
               placeholder="Repeat new password"
               {...register("confirm")}
               className="h-10"
