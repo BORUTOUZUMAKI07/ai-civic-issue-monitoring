@@ -16,6 +16,7 @@ leak personal data or secrets into shared log streams.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import logging
 from email.message import EmailMessage
@@ -156,3 +157,14 @@ def send_email(subject: str, to: str, text: str) -> bool:
             extra={"event_type": "email_send_failed", "channel": "gmail"},
         )
         return False
+
+
+async def send_email_async(subject: str, to: str, text: str) -> bool:
+    """Await :func:`send_email` without blocking the event loop.
+
+    The Gmail exchange uses a synchronous ``httpx.Client`` with retries, so it
+    can occupy a worker for several seconds. Async request handlers must call
+    this wrapper; running the sync path inline would stall every concurrent
+    request handled by that process.
+    """
+    return await asyncio.to_thread(send_email, subject, to, text)

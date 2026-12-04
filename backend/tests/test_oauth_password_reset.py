@@ -403,7 +403,7 @@ async def test_forgot_password_existing_user_delivery_failure(client: AsyncClien
     # 200 for an unregistered address, which turned this endpoint into an
     # account-enumeration oracle: one request per address told an attacker
     # exactly which mailboxes exist.
-    from unittest.mock import patch
+    from unittest.mock import AsyncMock, patch
 
     from src.core.database import AsyncSessionLocal, engine
     from src.domains.users.models.user import User, UserRole
@@ -425,7 +425,10 @@ async def test_forgot_password_existing_user_delivery_failure(client: AsyncClien
         )
         await session.commit()
 
-    with patch("src.domains.auth.password_reset.send_email", return_value=False) as fake_send:
+    with patch(
+        "src.domains.auth.password_reset.send_email_async",
+        new=AsyncMock(return_value=False),
+    ) as fake_send:
         response = await client.post(
             "/api/v1/auth/forgot-password",
             json={"email": "existing@civicpulse.com"},
@@ -440,7 +443,7 @@ async def test_send_password_reset_email_reports_delivery_failure(
     client: AsyncClient, caplog, monkeypatch
 ) -> None:
     """A failed send must be observable; the public response stays generic."""
-    from unittest.mock import patch
+    from unittest.mock import AsyncMock, patch
 
     from src.core.database import AsyncSessionLocal, engine
     from src.domains.users.models.user import User, UserRole
@@ -468,7 +471,10 @@ async def test_send_password_reset_email_reports_delivery_failure(
     monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "client-secret-marker")
 
     async with AsyncSessionLocal() as session:
-        with patch("src.domains.auth.password_reset.send_email", return_value=False) as fake_send:
+        with patch(
+            "src.domains.auth.password_reset.send_email_async",
+            new=AsyncMock(return_value=False),
+        ) as fake_send:
             with caplog.at_level(logging.ERROR, logger="civicpulse"):
                 sent = await send_password_reset_email(session, "delivery-fail@civicpulse.com")
     assert sent is False

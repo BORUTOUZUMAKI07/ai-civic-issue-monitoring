@@ -7,7 +7,7 @@ from uuid import uuid4
 import jwt
 
 from src.core.config import settings
-from src.core.email import email_channel, gmail_configured, send_email
+from src.core.email import email_channel, gmail_configured, send_email_async
 from src.core.security import _standard_claims, hash_password_async
 from src.core.security_store import consume_one_time, mark_revoked
 from src.domains.users.repositories.user_repository import UserRepository
@@ -77,7 +77,7 @@ async def send_password_reset_email(db, email: str) -> bool:
         "If you did not request this, you can ignore this email.\n\n"
         "- CivicPulse"
     )
-    sent = send_email(subject, email, body)
+    sent = await send_email_async(subject, email, body)
     if not sent:
         # The HTTP response stays generic to avoid account enumeration, but the
         # caller and the logs must not claim a delivery that never happened.

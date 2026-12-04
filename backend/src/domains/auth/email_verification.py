@@ -9,7 +9,7 @@ import jwt
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
-from src.core.email import send_email
+from src.core.email import send_email_async
 from src.core.security import _standard_claims
 from src.core.security_store import consume_one_time
 from src.domains.users.repositories.user_repository import UserRepository
@@ -75,7 +75,7 @@ async def send_verification_email(db: AsyncSession, user: Any) -> bool:
         "If you did not create this account, you can ignore this email.\n\n"
         "- CivicPulse"
     )
-    sent = send_email(subject, user.email, body)
+    sent = await send_email_async(subject, user.email, body)
     if not sent:
         logger.error("email_verify: failed to send verification email")
         return False
