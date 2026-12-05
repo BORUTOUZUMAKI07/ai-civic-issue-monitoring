@@ -106,7 +106,7 @@ function IssueRow({ issue, wardName }: { issue: Issue; wardName: string }) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{humanize(issue.issue_type)}</span>
           {issue.review_required && (
-            <Badge variant="outline" className="border-orange-200 bg-orange-50 text-orange-700">
+            <Badge variant="outline" className="border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-400/30 dark:bg-orange-400/10 dark:text-orange-300">
               Review required
             </Badge>
           )}
@@ -425,7 +425,7 @@ export default function IssuesPage() {
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${
               isConnected
-                ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
+                ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-400/10 dark:text-emerald-300 dark:ring-emerald-400/30"
                 : "bg-muted text-muted-foreground ring-border"
             }`}
           >

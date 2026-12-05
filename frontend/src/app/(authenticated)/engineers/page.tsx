@@ -133,14 +133,14 @@ export default function EngineersPage() {
   const engineerUserIds = new Set(roster.map((e) => e.user_id));
 
   const summary = [
-    { label: "Engineers", value: roster.length, icon: HardHat, chip: "bg-blue-50 text-blue-600" },
-    { label: "Available", value: available, icon: Wrench, chip: "bg-emerald-50 text-emerald-600" },
-    { label: "On assignment", value: busy, icon: Clock, chip: "bg-amber-50 text-amber-600" },
+    { label: "Engineers", value: roster.length, icon: HardHat, chip: "bg-blue-50 text-blue-600 dark:bg-blue-400/10 dark:text-blue-300" },
+    { label: "Available", value: available, icon: Wrench, chip: "bg-emerald-50 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-300" },
+    { label: "On assignment", value: busy, icon: Clock, chip: "bg-amber-50 text-amber-600 dark:bg-amber-400/10 dark:text-amber-300" },
     {
       label: "Avg resolution",
       value: avgResolution ? `${avgResolution.toFixed(1)}h` : "—",
       icon: Clock,
-      chip: "bg-teal-50 text-teal-600",
+      chip: "bg-teal-50 text-teal-600 dark:bg-teal-400/10 dark:text-teal-300",
     },
   ];
 
@@ -308,7 +308,7 @@ export default function EngineersPage() {
                       variant="secondary"
                       className={
                         eng.is_available
-                          ? "border-transparent bg-emerald-50 text-emerald-700"
+                          ? "border-transparent bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"
                           : "border-transparent bg-muted text-muted-foreground"
                       }
                     >

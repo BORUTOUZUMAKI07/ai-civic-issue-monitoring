@@ -25,11 +25,11 @@ import { formatDate } from "@/lib/format";
 const ROLE_OPTIONS = ["admin", "engineer", "field_worker", "viewer"] as const;
 
 const ROLE_STYLES: Record<string, string> = {
-  super_admin: "border-amber-200 bg-amber-50 text-amber-700",
-  admin: "border-teal-200 bg-teal-50 text-teal-700",
-  engineer: "border-blue-200 bg-blue-50 text-blue-700",
-  field_worker: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  viewer: "border-slate-200 bg-slate-50 text-slate-700",
+  super_admin: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300",
+  admin: "border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-400/30 dark:bg-teal-400/10 dark:text-teal-300",
+  engineer: "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-400/30 dark:bg-blue-400/10 dark:text-blue-300",
+  field_worker: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300",
+  viewer: "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-400/30 dark:bg-slate-400/10 dark:text-slate-300",
 };
 
 function UserRow({
@@ -47,7 +47,12 @@ function UserRow({
 }) {
   const isSelf = user.id === currentUserId;
   const isSuperAdmin = user.role === "super_admin";
-  const canChangeRole = !isSelf && !isSuperAdmin;
+  // An admin cannot act on a peer admin, and nobody can act on a super_admin.
+  // Hiding the select (rather than leaving it empty because the current role is
+  // not in `availableRoles`) keeps the row honest.
+  const isProtected =
+    !isSelf && (isSuperAdmin || (currentUserRole !== "super_admin" && user.role === "admin"));
+  const canChangeRole = !isSelf && !isProtected;
   const availableRoles = currentUserRole === "super_admin"
     ? [...ROLE_OPTIONS]
     : ROLE_OPTIONS.filter((r) => r !== "admin");
@@ -68,16 +73,16 @@ function UserRow({
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{user.full_name}</span>
-          <Badge variant="outline" className={ROLE_STYLES[user.role] ?? "border-slate-200 bg-slate-50 text-slate-700"}>
+          <Badge variant="outline" className={ROLE_STYLES[user.role] ?? "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-400/30 dark:bg-slate-400/10 dark:text-slate-300"}>
             {user.role.replace("_", " ")}
           </Badge>
           {!user.is_active && (
-            <Badge variant="outline" className="border-red-200 bg-red-50 text-red-700">
+            <Badge variant="outline" className="border-red-200 bg-red-50 text-red-700 dark:border-red-400/30 dark:bg-red-400/10 dark:text-red-300">
               Inactive
             </Badge>
           )}
           {isSelf && (
-            <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">
+            <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300">
               You
             </Badge>
           )}
@@ -92,7 +97,7 @@ function UserRow({
       {canChangeRole && (
         <div className="shrink-0">
           <Select
-            defaultValue={user.role}
+            value={user.role}
             onValueChange={(v) => onRoleChange(user.id, v)}
             disabled={processing}
           >
@@ -109,7 +114,7 @@ function UserRow({
           </Select>
         </div>
       )}
-      {isSuperAdmin && !isSelf && (
+      {isProtected && (
         <span className="text-xs text-muted-foreground italic">Protected</span>
       )}
     </div>

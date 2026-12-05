@@ -56,54 +56,57 @@ function ReviewRow({
   const sev = severityMeta(issue.severity);
 
   return (
-    <div className="flex items-start gap-4 px-5 py-4 transition-colors hover:bg-muted/40">
-      {/* Thumbnail */}
-      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border bg-muted">
-        <Image
-          src={mediaUrl(issue.image_url)}
-          alt=""
-          width={64}
-          height={64}
-          unoptimized
-          className="h-full w-full object-cover"
-        />
-      </div>
-
-      {/* Info */}
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{humanize(issue.issue_type)}</span>
-          <Badge
-            variant="outline"
-            className="border-orange-200 bg-orange-50 text-orange-700"
-          >
-            Needs review
-          </Badge>
-          <span
-            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${sev.pill}`}
-          >
-            {sev.label}
-          </span>
+    <div className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-muted/40 sm:flex-row sm:items-start sm:gap-4 sm:px-5">
+      {/* Thumbnail + info stay together; actions wrap below on narrow screens. */}
+      <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
+        {/* Thumbnail */}
+        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border bg-muted">
+          <Image
+            src={mediaUrl(issue.image_url)}
+            alt=""
+            width={64}
+            height={64}
+            unoptimized
+            className="h-full w-full object-cover"
+          />
         </div>
-        {issue.description && (
-          <p className="mt-1 text-sm text-muted-foreground line-clamp-2">
-            {issue.description}
-          </p>
-        )}
-        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1">
-            <MapPin className="h-3 w-3" />
-            Ward {issue.ward_id}
-          </span>
-          <span>{formatDate(issue.created_at)}</span>
-          <span className="text-muted-foreground/70">
-            Confidence {(issue.confidence * 100).toFixed(0)}%
-          </span>
+
+        {/* Info */}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{humanize(issue.issue_type)}</span>
+            <Badge
+              variant="outline"
+              className="border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-400/30 dark:bg-orange-400/10 dark:text-orange-300"
+            >
+              Needs review
+            </Badge>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${sev.pill}`}
+            >
+              {sev.label}
+            </span>
+          </div>
+          {issue.description && (
+            <p className="mt-1 text-sm text-muted-foreground line-clamp-2">
+              {issue.description}
+            </p>
+          )}
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="h-3 w-3" />
+              Ward {issue.ward_id}
+            </span>
+            <span>{formatDate(issue.created_at)}</span>
+            <span className="text-muted-foreground/70">
+              Confidence {(issue.confidence * 100).toFixed(0)}%
+            </span>
+          </div>
         </div>
       </div>
 
       {/* Actions */}
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
         <Select
           onValueChange={onChangeType}
           disabled={processing}
@@ -122,7 +125,7 @@ function ReviewRow({
         <Button
           size="sm"
           variant="outline"
-          className="h-8 gap-1 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+          className="h-8 gap-1 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-400/10 dark:hover:text-emerald-200"
           onClick={onApprove}
           disabled={processing}
         >
@@ -132,7 +135,7 @@ function ReviewRow({
         <Button
           size="sm"
           variant="outline"
-          className="h-8 gap-1 text-red-600 hover:bg-red-50 hover:text-red-700"
+          className="h-8 gap-1 text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-400/10 dark:hover:text-red-300"
           onClick={onReject}
           disabled={processing}
         >

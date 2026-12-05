@@ -112,28 +112,26 @@ export default function LandingPage() {
             <span className="text-lg font-semibold tracking-tight">CivicPulse</span>
           </Link>
           <div className="hidden items-center gap-8 text-sm font-medium text-muted-foreground md:flex">
-            <Link href="#platform" className="transition-colors hover:text-foreground">
+            <Link href="#platform" className="text-muted-foreground transition-colors hover:text-foreground">
               Platform
             </Link>
-            <Link href="#features" className="transition-colors hover:text-foreground">
+            <Link href="#features" className="text-muted-foreground transition-colors hover:text-foreground">
               Features
             </Link>
-            <Link href="#how" className="transition-colors hover:text-foreground">
+            <Link href="#how" className="text-muted-foreground transition-colors hover:text-foreground">
               How it works
             </Link>
           </div>
           <div className="flex items-center gap-3">
-            <Link href="/login">
-              <Button variant="ghost" size="sm">
-                Sign In
-              </Button>
-            </Link>
-            <Link href="/register">
-              <Button size="sm" className="gap-1.5">
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/login">Sign In</Link>
+            </Button>
+            <Button size="sm" className="gap-1.5" asChild>
+              <Link href="/register">
                 Get Started
                 <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         </div>
       </nav>
@@ -180,18 +178,18 @@ export default function LandingPage() {
                 resolution in one enterprise-grade command center for the city.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-4">
-                <Link href="/register">
-                  <Button size="lg" className="gap-2">
+                <Button size="lg" className="gap-2" asChild>
+                  <Link href="/register">
                     Start Reporting
                     <Plus className="h-4 w-4" />
-                  </Button>
-                </Link>
-                <Link href="/login">
-                  <Button size="lg" variant="outline" className="gap-2">
+                  </Link>
+                </Button>
+                <Button size="lg" variant="outline" className="gap-2" asChild>
+                  <Link href="/login">
                     <Map className="h-4 w-4" />
                     Explore the dashboard
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </div>
             </motion.div>
           </div>
@@ -365,21 +363,20 @@ export default function LandingPage() {
               Join the team keeping Vadodara&apos;s streets safe, clean, and moving.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-              <Link href="/register">
-                <Button size="lg" className="bg-white text-emerald-700 shadow-lg hover:bg-emerald-50">
+              <Button size="lg" className="bg-white text-emerald-700 shadow-lg hover:bg-emerald-50" asChild>
+                <Link href="/register">
                   Create an account
                   <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
-              <Link href="/login">
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="border-white/30 bg-white/10 text-white backdrop-blur hover:bg-white/20 hover:text-white"
-                >
-                  Sign in
-                </Button>
-              </Link>
+                </Link>
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="border-white/30 bg-white/10 text-white backdrop-blur hover:bg-white/20 hover:text-white"
+                asChild
+              >
+                <Link href="/login">Sign In</Link>
+              </Button>
             </div>
           </div>
         </div>

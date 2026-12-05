@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PasswordInput } from "@/components/ui/password-input";;
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
@@ -129,7 +129,7 @@ export default function SettingsPage() {
               </Badge>
               <Badge
                 variant="secondary"
-                className="border-transparent bg-emerald-50 text-emerald-700"
+                className="border-transparent bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"
               >
                 <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 Active
@@ -140,7 +140,7 @@ export default function SettingsPage() {
       </Card>
 
       <Tabs defaultValue="profile">
-        <TabsList className="w-full sm:w-auto">
+        <TabsList className="w-full justify-start overflow-x-auto sm:w-auto">
           <TabsTrigger value="profile" className="gap-1.5">
             <User className="h-3.5 w-3.5" /> Profile
           </TabsTrigger>
@@ -442,15 +442,15 @@ function TwoFactorSection() {
   // Done state: show recovery codes once
   if (state.step === "done") {
     return (
-      <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 space-y-3">
+      <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 space-y-3 dark:border-emerald-400/30 dark:bg-emerald-400/10">
         <div className="flex items-start gap-3">
-          <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+          <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
           <div className="space-y-2">
-            <p className="text-sm font-medium text-emerald-800">2FA enabled</p>
-            <p className="text-xs text-emerald-700">Save these recovery codes somewhere safe. Each code can only be used once.</p>
+            <p className="text-sm font-medium text-emerald-800 dark:text-emerald-200">2FA enabled</p>
+            <p className="text-xs text-emerald-700 dark:text-emerald-300">Save these recovery codes somewhere safe. Each code can only be used once.</p>
           </div>
         </div>
-        <div className="rounded-md bg-white border p-3 font-mono text-xs space-y-1">
+        <div className="rounded-md bg-white border p-3 font-mono text-xs space-y-1 dark:bg-background dark:border-border">
           {state.recoveryCodes.map((c, i) => (
             <div key={i}>{c}</div>
           ))}
@@ -582,10 +582,14 @@ function SessionsSection() {
     queryKey: ["auth-sessions"],
     queryFn: () => auth.sessions(),
   });
+  const [confirm, setConfirm] = useState<
+    { type: "one"; id: string } | { type: "all" } | null
+  >(null);
   const revokeOne = useMutation({
     mutationFn: (sessionId: string) => auth.revokeSession(sessionId),
     onSuccess: () => {
       toast.success("Session revoked");
+      setConfirm(null);
       queryClient.invalidateQueries({ queryKey: ["auth-sessions"] });
     },
     onError: (error) => toast.error(getErrorMessage(error)),
@@ -594,10 +598,12 @@ function SessionsSection() {
     mutationFn: () => auth.revokeAllSessions(),
     onSuccess: () => {
       toast.success("Other sessions signed out");
+      setConfirm(null);
       queryClient.invalidateQueries({ queryKey: ["auth-sessions"] });
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   });
+  const isPending = revokeOne.isPending || revokeAll.isPending;
 
   return (
     <Card>
@@ -627,8 +633,8 @@ function SessionsSection() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => revokeOne.mutate(s.id)}
-                disabled={revokeOne.isPending}
+                onClick={() => setConfirm({ type: "one", id: s.id })}
+                disabled={isPending}
               >
                 Revoke
               </Button>
@@ -640,14 +646,49 @@ function SessionsSection() {
             variant="destructive"
             size="sm"
             className="gap-1.5"
-            onClick={() => revokeAll.mutate()}
-            disabled={revokeAll.isPending}
+            onClick={() => setConfirm({ type: "all" })}
+            disabled={isPending}
           >
             <LogOut className="h-3.5 w-3.5" />
             {revokeAll.isPending ? "Signing out…" : "Sign out all sessions"}
           </Button>
         </div>
       </CardContent>
+
+      <Dialog open={confirm !== null} onOpenChange={(o) => !o && !isPending && setConfirm(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>
+              {confirm?.type === "all" ? "Sign out all sessions?" : "Revoke this session?"}
+            </DialogTitle>
+            <DialogDescription>
+              {confirm?.type === "all"
+                ? "Every other device signed in to your account will be signed out. You will stay signed in here."
+                : "This device will need to sign in again. This action cannot be undone."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirm(null)} disabled={isPending}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={isPending}
+              onClick={() => {
+                if (!confirm) return;
+                if (confirm.type === "all") revokeAll.mutate();
+                else revokeOne.mutate(confirm.id);
+              }}
+            >
+              {isPending
+                ? "Working…"
+                : confirm?.type === "all"
+                  ? "Sign out all"
+                  : "Revoke"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

@@ -13,6 +13,14 @@ import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -78,6 +86,8 @@ export default function IssueDetailPage({ params }: { params: Promise<{ id: stri
   const reassignMutation = useReassignIssueMutation();
   const [selectedEngineer, setSelectedEngineer] = useState<string>("");
   const [resolveOpen, setResolveOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // The /resolution endpoint is engineer-only (it looks up an Engineer profile
   // for the caller). We ask the backend directly for *our* profile instead of
@@ -207,7 +217,7 @@ export default function IssueDetailPage({ params }: { params: Promise<{ id: stri
                 {issue.review_required && (
                   <Badge
                     variant="outline"
-                    className="border-orange-200 bg-orange-50 text-orange-700"
+                    className="border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-400/30 dark:bg-orange-400/10 dark:text-orange-300"
                   >
                     Review required
                   </Badge>
@@ -425,24 +435,8 @@ export default function IssueDetailPage({ params }: { params: Promise<{ id: stri
                 {isAdmin && (
                   <Button
                     variant="outline"
-                    className="w-full gap-2 text-red-600 hover:bg-red-50 hover:text-red-700"
-                    onClick={async () => {
-                      if (!confirm("Delete this issue permanently?")) return;
-                      try {
-                        await issues.delete(issueId);
-                        toast.success("Issue deleted");
-                        await Promise.all([
-                          queryClient.invalidateQueries({ queryKey: ["issues"] }),
-                          queryClient.invalidateQueries({ queryKey: ["issue", issueId] }),
-                          queryClient.invalidateQueries({ queryKey: ["review-queue"] }),
-                          queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] }),
-                          queryClient.invalidateQueries({ queryKey: ["heatmap"] }),
-                        ]);
-                        router.push("/issues");
-                      } catch (err: unknown) {
-                        toast.error(err instanceof Error ? err.message : "Failed to delete");
-                      }
-                    }}
+                    className="w-full gap-2 text-red-600 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/30"
+                    onClick={() => setDeleteOpen(true)}
                   >
                     <Trash2 className="h-4 w-4" />
                     Delete issue
@@ -457,6 +451,48 @@ export default function IssueDetailPage({ params }: { params: Promise<{ id: stri
             open={resolveOpen}
             onOpenChange={setResolveOpen}
           />
+
+          <Dialog open={deleteOpen} onOpenChange={(open) => { if (!isDeleting) setDeleteOpen(open); }}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Delete this issue?</DialogTitle>
+                <DialogDescription>
+                  This permanently removes the issue and its related records. This action cannot be undone.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setDeleteOpen(false)} disabled={isDeleting}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={isDeleting}
+                  onClick={async () => {
+                    setIsDeleting(true);
+                    try {
+                      await issues.delete(issueId);
+                      toast.success("Issue deleted");
+                      await Promise.all([
+                        queryClient.invalidateQueries({ queryKey: ["issues"] }),
+                        queryClient.invalidateQueries({ queryKey: ["issue", issueId] }),
+                        queryClient.invalidateQueries({ queryKey: ["review-queue"] }),
+                        queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] }),
+                        queryClient.invalidateQueries({ queryKey: ["heatmap"] }),
+                      ]);
+                      setDeleteOpen(false);
+                      router.push("/issues");
+                    } catch (err: unknown) {
+                      toast.error(err instanceof Error ? err.message : "Failed to delete");
+                    } finally {
+                      setIsDeleting(false);
+                    }
+                  }}
+                >
+                  {isDeleting ? "Deleting..." : "Delete issue"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
 
           <Card>
             <CardHeader>

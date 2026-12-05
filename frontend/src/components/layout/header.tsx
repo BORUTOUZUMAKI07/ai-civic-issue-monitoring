@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
@@ -41,8 +41,25 @@ export function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }) {
   const { items, connected } = useNotifications()
   const unread = items.filter((item) => !item.read).length
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const searchRef = useRef<HTMLInputElement>(null)
 
   const page = PAGE_TITLES[pathname] ?? { title: "CivicPulse", subtitle: "" }
+
+  // The input shows a ⌘K hint; make it real. Cmd/Ctrl+K focuses the search box
+  // from anywhere in the app without hijacking the browser's own shortcut when
+  // the field is not rendered (e.g. small screens).
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        if (!searchRef.current) return
+        e.preventDefault()
+        searchRef.current.focus()
+        searchRef.current.select()
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [])
 
   function handleSearch(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -85,6 +102,7 @@ export function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }) {
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/70" />
             <input
+              ref={searchRef}
               name="q"
               type="search"
               placeholder="Search issues…"
