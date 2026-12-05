@@ -27,9 +27,17 @@ function LoginForm() {
   const [totpError, setTotpError] = useState<string | null>(null)
   const [isVerifying, setIsVerifying] = useState(false)
   const [isExchanging, setIsExchanging] = useState(false)
-  const [oauthError, setOauthError] = useState<string | null>(null)
   const redeemedCode = useRef<string | null>(null)
   const oauthCode = searchParams.get("code")
+  const oauthErrorParam = searchParams.get("oauth_error")
+  const sessionExpired = searchParams.get("expired") === "1"
+  const [oauthError, setOauthError] = useState<string | null>(oauthErrorParam)
+  const [sessionExpiredNotice] = useState(sessionExpired && !oauthErrorParam && !oauthCode)
+
+  useEffect(() => {
+    if (!oauthErrorParam && !(sessionExpired && !oauthCode)) return
+    router.replace("/login")
+  }, [oauthErrorParam, sessionExpired, oauthCode, router])
 
   // The callback redirects here with a one-time code instead of tokens. Redeem
   // it exactly once: React StrictMode mounts effects twice in development, and
@@ -117,7 +125,12 @@ function LoginForm() {
       <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-lift sm:p-7">
         {isExchanging && (
           <div role="status" className="mb-4 rounded-lg border bg-muted/50 px-4 py-3 text-center text-sm">
-            Completing sign-in…
+            Completing sign-in...
+          </div>
+        )}
+        {sessionExpiredNotice && !oauthError && !errors.root && (
+          <div role="status" className="mb-4 rounded-lg border border-amber-500/25 bg-amber-500/10 px-4 py-3">
+            <p className="text-center text-sm text-amber-800 dark:text-amber-200">Your session expired. Please sign in again.</p>
           </div>
         )}
         {oauthError && (

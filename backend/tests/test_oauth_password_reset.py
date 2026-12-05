@@ -623,7 +623,8 @@ async def test_oauth_callback_accepts_legacy_cookie_for_inflight_flow(client: As
 @pytest.mark.asyncio
 async def test_oauth_callback_rejects_missing_state_cookie(client: AsyncClient) -> None:
     """Login-CSRF: a state harvested from an attacker's own authorize must fail
-    in the victim's browser, which holds no oauth_state cookie."""
+    in the victim's browser, which holds no oauth_state cookie. The browser
+    gets a friendly redirect back to login (never a raw JSON error page)."""
     old_google_id = settings.GOOGLE_CLIENT_ID
     old_google_secret = settings.GOOGLE_CLIENT_SECRET
     settings.GOOGLE_CLIENT_ID = "client-123"
@@ -634,7 +635,10 @@ async def test_oauth_callback_rejects_missing_state_cookie(client: AsyncClient) 
             f"/api/v1/auth/oauth/google/callback?code=attacker-code&state={state_id}",
             follow_redirects=False,
         )
-        assert response.status_code == 400
+        assert response.status_code == 302
+        location = response.headers["location"]
+        assert location.startswith("http://localhost:3000/login?oauth_error=")
+        assert "session%20expired" in location.lower() or "try%20again" in location.lower()
     finally:
         settings.GOOGLE_CLIENT_ID = old_google_id
         settings.GOOGLE_CLIENT_SECRET = old_google_secret
@@ -653,19 +657,25 @@ async def test_oauth_callback_rejects_mismatched_state_cookie(client: AsyncClien
             cookies={"oauth_state": "attacker-controlled-nonce"},
             follow_redirects=False,
         )
-        assert response.status_code == 400
+        assert response.status_code == 302
+        location = response.headers["location"]
+        assert location.startswith("http://localhost:3000/login?oauth_error=")
+        assert "session%20expired" in location.lower() or "try%20again" in location.lower()
     finally:
         settings.GOOGLE_CLIENT_ID = old_google_id
         settings.GOOGLE_CLIENT_SECRET = old_google_secret
 
 
 @pytest.mark.asyncio
-async def test_oauth_authorize_unconfigured_returns_error(client: AsyncClient) -> None:
+async def test_oauth_authorize_unconfigured_redirects_to_login(client: AsyncClient) -> None:
     old_google_id = settings.GOOGLE_CLIENT_ID
     settings.GOOGLE_CLIENT_ID = ""
     try:
         response = await client.get("/api/v1/auth/oauth/google/authorize", follow_redirects=False)
-        assert response.status_code == 400
+        assert response.status_code == 302
+        location = response.headers["location"]
+        assert location.startswith("http://localhost:3000/login?oauth_error=")
+        assert "not%20available" in location.lower()
     finally:
         settings.GOOGLE_CLIENT_ID = old_google_id
 

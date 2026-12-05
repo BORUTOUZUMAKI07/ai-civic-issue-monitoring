@@ -48,7 +48,7 @@ from src.domains.auth.schemas import (
 from src.domains.auth.services.auth_service import AuthService
 from src.domains.auth.twofa import TwoFactorService
 from src.domains.users.deps import get_current_active_user, get_current_user
-from src.shared.errors import OAuthError, OAuthNotConfigured, OAuthStateInvalid, RefreshTokenReuse
+from src.shared.errors import RefreshTokenReuse
 from src.shared.errors.base import AppError
 
 logger = logging.getLogger("civicpulse")
@@ -280,6 +280,22 @@ async def oauth_providers():
     return result
 
 
+def _oauth_failure_redirect(message: str, *, state: str = ""):
+    from urllib.parse import quote
+
+    from fastapi.responses import RedirectResponse
+
+    frontend = settings.FRONTEND_URL.rstrip("/")
+    target = f"{frontend}/login?oauth_error={quote(message, safe='')}"
+    response = RedirectResponse(url=target, status_code=302)
+    if state:
+        response.delete_cookie(
+            f"oauth_state_{state}", path="/", httponly=True, samesite="lax", secure=settings.COOKIE_SECURE
+        )
+    response.delete_cookie("oauth_state", path="/", httponly=True, samesite="lax", secure=settings.COOKIE_SECURE)
+    return response
+
+
 @router.get("/oauth/{provider}/authorize")
 async def oauth_authorize(
     provider: str,
@@ -287,7 +303,7 @@ async def oauth_authorize(
 ):
     oauth = get_provider(provider)
     if not oauth.configured:
-        raise OAuthNotConfigured(provider)
+        return _oauth_failure_redirect(f"{provider.title()} sign-in is not available right now.")
 
     state_id, code_verifier, nonce = await store_oauth_state(provider, redirect)
     redirect_uri = _oauth_callback_uri(provider)
@@ -331,15 +347,27 @@ async def oauth_callback(
     request: Request,
     code: str = Query(default=""),
     state: str = Query(default=""),
+    error: str = Query(default=""),
     db: AsyncSession = Depends(get_db),
 ):
     oauth = get_provider(provider)
     if not oauth.configured:
-        raise OAuthNotConfigured(provider)
-    if not code:
-        raise OAuthError("OAuth callback missing authorization code.")
+        return _oauth_failure_redirect(f"{provider.title()} sign-in is not available right now.", state=state)
+    if error:
+        message = (
+            "Sign-in was cancelled."
+            if error == "access_denied"
+            else "Sign-in could not be completed. Please try again."
+        )
+        return _oauth_failure_redirect(message, state=state)
+    if not code or not state:
+        return _oauth_failure_redirect("Sign-in could not be completed. Please try again.", state=state)
 
-    bundle = await consume_oauth_state(provider, state)
+    try:
+        bundle = await consume_oauth_state(provider, state)
+    except AppError:
+        return _oauth_failure_redirect("Your sign-in session expired. Please try again.", state=state)
+
     redirect_target = bundle["redirect"]
 
     # `state` has already been validated by consume_oauth_state(), so it is safe
@@ -350,15 +378,21 @@ async def oauth_callback(
     if cookie_nonce is None:
         cookie_nonce = request.cookies.get("oauth_state")
     if not cookie_nonce or not secrets.compare_digest(cookie_nonce, bundle["nonce"]):
-        raise OAuthStateInvalid()
+        return _oauth_failure_redirect("Your sign-in session expired. Please try again.", state=state)
 
-    profile = await oauth.fetch_user(
-        code,
-        _oauth_callback_uri(provider),
-        code_verifier=bundle["code_verifier"],
-    )
+    try:
+        profile = await oauth.fetch_user(
+            code,
+            _oauth_callback_uri(provider),
+            code_verifier=bundle["code_verifier"],
+        )
+        _, access_token, refresh_token = await login_with_provider(db, oauth, profile)
+    except AppError as exc:
+        await _audit_event("oauth_login", request, None, {"provider": provider, "outcome": "failure"}, status="failure")
+        detail = getattr(exc, "detail", None)
+        message = detail if isinstance(detail, str) and detail else "Sign-in could not be completed. Please try again."
+        return _oauth_failure_redirect(message, state=state)
 
-    _, access_token, refresh_token = await login_with_provider(db, oauth, profile)
     try:
         from src.core.security import decode_token
 
