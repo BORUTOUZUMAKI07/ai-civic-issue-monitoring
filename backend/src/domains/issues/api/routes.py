@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 import uuid
-from typing import Optional
+from typing import TYPE_CHECKING, Callable, Optional
 
 from fastapi import APIRouter, Depends, File, Form, Header, Query, UploadFile
 from fastapi.responses import JSONResponse
@@ -30,7 +30,55 @@ from src.shared.uploads import MAX_UPLOAD_BYTES, read_upload_bounded
 
 logger = logging.getLogger(__name__)
 
+if TYPE_CHECKING:
+    from PIL import Image
+
 router = APIRouter(prefix="/issues", tags=["Issues"])
+
+
+def _ab_predict(
+    image: "Image.Image",
+    predict_issue: Callable[["Image.Image"], dict],
+    log_prediction_for_drift: Callable[[dict], None],
+) -> dict:
+    """Run the A/B champion/challenger path, falling back to the default model.
+
+    Only reached when ``AB_TEST_ENABLED`` is true, so the default upload path
+    pays nothing for an opt-in experiment. The chosen prediction flows through
+    exactly the same drift document and metrics as ``predict_issue``.
+    """
+    try:
+        from src.core.observability import record_ml_inference
+        from src.ml.inference.ab_testing import get_ab_tester
+
+        tester = get_ab_tester()
+        ab = tester.predict(image)
+        chosen = ab.challenger if ab.chosen == "challenger" and ab.challenger is not None else ab.champion
+
+        prediction_id = uuid.uuid4().hex
+        chosen_label = chosen.label
+        chosen_confidence = chosen.confidence
+        chosen_model = f"mobilenet_v2_{chosen.model_type}_{chosen.model_version}"
+        result = {
+            "prediction_id": prediction_id,
+            "label": chosen_label,
+            "confidence": chosen_confidence,
+            "probabilities": chosen.probabilities,
+            "model": chosen_model,
+            "inference_time_ms": chosen.inference_time_ms,
+        }
+        record_ml_inference(
+            label=chosen_label,
+            confidence=chosen_confidence,
+            model=chosen_model,
+            duration_seconds=chosen.inference_time_ms / 1000.0,
+        )
+        log_prediction_for_drift(result)
+        tester.log_result(ab, prediction_id=prediction_id)
+        return result
+    except Exception as e:
+        logger.warning("A/B prediction failed, using default predictor: %s", e)
+        return predict_issue(image)
 
 
 def _classify_image(image_bytes: bytes) -> dict | None:
@@ -41,10 +89,13 @@ def _classify_image(image_bytes: bytes) -> dict | None:
         from PIL import Image
 
         from src.core.gate import CIVIC_LABELS
-        from src.ml.inference.predict import predict_issue
+        from src.ml.inference.predict import log_prediction_for_drift, predict_issue
 
         image = Image.open(BytesIO(image_bytes))
-        result = predict_issue(image)
+        if settings.AB_TEST_ENABLED:
+            result = _ab_predict(image, predict_issue, log_prediction_for_drift)
+        else:
+            result = predict_issue(image)
 
         raw_label = result["label"]
         is_civic = raw_label in CIVIC_LABELS
@@ -59,6 +110,7 @@ def _classify_image(image_bytes: bytes) -> dict | None:
             "civic_prob": civic_prob,
             "model": result.get("model", "mobilenet_v2"),
             "probabilities": result.get("probabilities", {}),
+            "prediction_id": result.get("prediction_id"),
         }
     except Exception as e:
         logger.warning("Image classification failed, falling back to keyword: %s", e)
@@ -392,6 +444,7 @@ async def _execute_upload(
         "confidence": gate["confidence"],
         "model": (vision["model"] if vision else "keyword_fallback"),
         "probabilities": (vision.get("probabilities", {}) if vision else {}),
+        "prediction_id": (vision.get("prediction_id") if vision else None),
     }
 
     if gate["reason"]:

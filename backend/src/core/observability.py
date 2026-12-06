@@ -42,6 +42,9 @@ _http_server_requests: Any = None
 _http_server_duration: Any = None
 _rate_limit_decisions: Any = None
 _rate_limit_duration: Any = None
+_ml_predictions: Any = None
+_ml_inference_duration: Any = None
+_ml_inference_confidence: Any = None
 
 # Last startup handoff proof, exposed through /health/telemetry and queryable in
 # the structured log event emitted by verify_startup_telemetry(). The app is
@@ -298,6 +301,7 @@ def _wire_http_instruments() -> None:
     """
     global _http_server_requests, _http_server_duration
     global _rate_limit_decisions, _rate_limit_duration
+    global _ml_predictions, _ml_inference_duration, _ml_inference_confidence
     from opentelemetry import metrics as metrics_api
 
     meter = metrics_api.get_meter("civicpulse.http", version=settings.VERSION)
@@ -323,6 +327,24 @@ def _wire_http_instruments() -> None:
         "rate_limit.duration",
         unit="s",
         description="Time spent making one rate-limit decision.",
+    )
+    # ML inference telemetry. The label/model attributes are bounded sets (three
+    # civic classes + non_civic; a handful of model names), so cardinality is
+    # safe. Latency is what makes an ONNX regression visible before users do.
+    _ml_predictions = meter.create_counter(
+        "ml.predictions",
+        unit="{prediction}",
+        description="Vision inferences served, labelled by predicted class and model.",
+    )
+    _ml_inference_duration = meter.create_histogram(
+        "ml.inference.duration",
+        unit="s",
+        description="Vision inference latency in seconds.",
+    )
+    _ml_inference_confidence = meter.create_histogram(
+        "ml.inference.confidence",
+        unit="1",
+        description="Predicted-class confidence (0..1) for each inference.",
     )
 
 
@@ -408,6 +430,24 @@ def record_rate_limit_duration(seconds: float) -> None:
     _rate_limit_duration.record(seconds)
 
 
+def record_ml_inference(*, label: str, confidence: float, model: str, duration_seconds: float) -> None:
+    """Record one vision inference (no-op until OTLP metrics are wired).
+
+    ``label``/``model`` are low-cardinality attributes. Fail-open: telemetry must
+    never turn a successful prediction into a failed upload.
+    """
+    global _ml_predictions, _ml_inference_duration, _ml_inference_confidence
+    if _ml_predictions is None or _ml_inference_duration is None or _ml_inference_confidence is None:
+        return
+    attributes = {"ml.predicted_label": label, "ml.model": model}
+    try:
+        _ml_predictions.add(1, attributes)
+        _ml_inference_duration.record(duration_seconds, attributes)
+        _ml_inference_confidence.record(confidence, attributes)
+    except Exception:  # noqa: BLE001 - telemetry must stay fail-open
+        return
+
+
 def shutdown_otlp_metrics() -> None:
     """Flush/shutdown the OTLP metric provider.
 
@@ -415,12 +455,16 @@ def shutdown_otlp_metrics() -> None:
     """
     global _otlp_metrics_provider, _http_server_requests, _http_server_duration
     global _rate_limit_decisions, _rate_limit_duration
+    global _ml_predictions, _ml_inference_duration, _ml_inference_confidence
     provider = _otlp_metrics_provider
     _otlp_metrics_provider = None
     _http_server_requests = None
     _http_server_duration = None
     _rate_limit_decisions = None
     _rate_limit_duration = None
+    _ml_predictions = None
+    _ml_inference_duration = None
+    _ml_inference_confidence = None
     if provider is None:
         return
     try:

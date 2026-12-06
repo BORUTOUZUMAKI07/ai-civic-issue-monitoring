@@ -1,4 +1,6 @@
+import asyncio
 import io
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -38,6 +40,8 @@ from src.shared.errors import (
 from src.shared.uploads import MAX_IMAGE_PIXELS, MAX_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES
 
 pillow_heif.register_heif_opener()
+
+logger = logging.getLogger(__name__)
 
 ALLOWED_EXTENSIONS = set(UPLOAD_CONTENT_TYPES)
 
@@ -106,6 +110,7 @@ class IssueService:
         confidence = classification["confidence"]
         model_used = classification.get("model")
         probabilities = classification.get("probabilities")
+        prediction_id = classification.get("prediction_id")
 
         # The DB enum, the keyword gate (see core/gate.py CIVIC_LABELS) and the
         # model's civic output all share the same three categories. Anything
@@ -157,6 +162,7 @@ class IssueService:
             review_required=review_required,
             model_used=model_used,
             probabilities=probabilities,
+            prediction_id=prediction_id,
             ward_id=ward.id,
             reporter_id=reporter_id,
         )
@@ -337,19 +343,35 @@ class IssueService:
         """Batch-load the latest assignee (engineer + user) per issue."""
         return await self.assignment_repo.latest_by_issue_ids(issue_ids)
 
-    async def review_issue(self, issue_id: int, action: str, new_type: str | None) -> Issue | None:
+    async def review_issue(
+        self,
+        issue_id: int,
+        action: str,
+        new_type: str | None,
+        *,
+        labeled_by: int | None = None,
+    ) -> Issue | None:
         """Apply an admin review decision.
 
         Returns the updated issue, or ``None`` when ``action == "reject"`` — in
         which case the issue (and its dependents) have been deleted. Type
         validation lives here so the endpoint stays a thin HTTP shell.
+
+        Every decision is also ground truth for the served model: the label is
+        written back to the matching MongoDB prediction via ``prediction_id``
+        (best-effort, after the database change commits).
         """
         issue = await self.issue_repo.get(issue_id)
         if not issue:
             raise IssueNotFound()
 
+        prediction_id = issue.prediction_id
+
         if action == "reject":
             await self.delete_issue(issue)
+            # A rejected issue is, by definition, not one of the civic
+            # categories; the model's non_civic class is the correct label.
+            await self._record_ml_feedback(prediction_id, "non_civic", labeled_by)
             return None
 
         if action == "change_type":
@@ -360,7 +382,24 @@ class IssueService:
         issue.review_required = False
         await self.issue_repo.commit()
         await self.db.refresh(issue)
+        await self._record_ml_feedback(prediction_id, issue.issue_type.value, labeled_by)
         return issue
+
+    @staticmethod
+    async def _record_ml_feedback(
+        prediction_id: str | None,
+        actual_label: str,
+        labeled_by: int | None,
+    ) -> None:
+        """Best-effort human-label write-back; never blocks or fails review."""
+        if not prediction_id:
+            return
+        try:
+            from src.ml.inference.feedback import record_actual_label
+
+            await asyncio.to_thread(record_actual_label, prediction_id, actual_label, labeled_by)
+        except Exception:  # noqa: BLE001 - feedback must not fail the review
+            logger.warning("ML feedback write skipped for prediction %s", prediction_id)
 
     async def update_status(self, issue_id: int, status: str, actor: User) -> Issue:
         """Apply a caller-initiated status change.

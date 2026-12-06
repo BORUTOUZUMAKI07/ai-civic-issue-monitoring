@@ -70,8 +70,14 @@ def _entropy(dist: dict[str, float]) -> float:
 
 
 @task
-def get_or_create_baselines(uri: str) -> dict | None:
-    """Load stored baselines; if missing, bootstrap from first 200 predictions.
+def get_or_create_baselines(uri: str, current_model: str | None = None) -> dict | None:
+    """Load stored baselines, refreshing them when the served model changes.
+
+    The baseline is only meaningful for the model that produced it: comparing a
+    newly deployed model's confidence/class distribution against its
+    predecessor's baseline reports drift for the deployment itself, not for the
+    data. So the baseline carries the model name and is rebuilt from that
+    model's earliest predictions when the name differs.
 
     Returns None (instead of raising) when there is not enough prediction data
     yet, so the drift flow can exit cleanly rather than burning compute on a
@@ -83,13 +89,25 @@ def get_or_create_baselines(uri: str) -> dict | None:
     with MongoClient(uri) as client:
         db = client[MONGO_DB]
         stored = db["drift_baselines"].find_one({"_id": "current"})
-        if stored:
+
+        model = current_model or _current_model(db)
+        if stored and (not model or stored.get("model") == model):
             return stored
 
-        # Bootstrap: use earliest 200 predictions as baseline period
+        if stored and model and stored.get("model") != model:
+            logger.info(
+                "Served model changed (%s -> %s); rebuilding the drift baseline.",
+                stored.get("model"),
+                model,
+            )
+
+        # Bootstrap: use the earliest 200 predictions from the current model as
+        # the baseline period. Restricting by model keeps an old deployment's
+        # predictions out of the new model's baseline.
+        query = {"model": model} if model else {}
         bootstrap = list(
             db["predictions"].find(
-                {},
+                query,
                 {"_id": 0, "predicted_label": 1, "confidence": 1},
             )
             .sort("created_at", 1)
@@ -111,6 +129,7 @@ def get_or_create_baselines(uri: str) -> dict | None:
 
         baselines = {
             "_id": "current",
+            "model": model,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "sample_count": len(confs),
             "mean_confidence": round(statistics.mean(confs), 4),
@@ -124,6 +143,12 @@ def get_or_create_baselines(uri: str) -> dict | None:
         return baselines
 
 
+def _current_model(db) -> str | None:
+    """Name of the model on the most recent prediction (None when empty)."""
+    latest = db["predictions"].find_one({}, {"_id": 0, "model": 1}, sort=[("created_at", -1)])
+    return (latest or {}).get("model")
+
+
 # ── Data fetching ───────────────────────────────────────────────────────
 
 @task
@@ -135,7 +160,7 @@ def fetch_recent_predictions(uri: str, days: int = 7) -> list[dict]:
         return list(
             client[MONGO_DB]["predictions"].find(
                 {"created_at": {"$gte": cutoff}},
-                {"_id": 0, "predicted_label": 1, "confidence": 1, "actual_label": 1},
+                {"_id": 0, "predicted_label": 1, "confidence": 1, "actual_label": 1, "model": 1},
             )
         )
 
@@ -194,9 +219,26 @@ def detect_drift(uri: str, predictions: list[dict], baselines: dict) -> dict | N
 
     drift_detected = severity in ("medium", "high")
 
+    # ── 4. Ground-truth accuracy (admin-reviewed predictions) ───────
+    # Only predictions an admin reviewed carry actual_label, so this is a
+    # sampled (not population) accuracy. It is the one metric that says whether
+    # the served model is still *right*, not merely still confident.
+    labelled = [p for p in predictions if p.get("actual_label") and p.get("predicted_label")]
+    labelled_count = len(labelled)
+    accuracy = (
+        sum(1 for p in labelled if p["actual_label"] == p["predicted_label"]) / labelled_count
+        if labelled_count
+        else None
+    )
+    model_counts = Counter(p["model"] for p in predictions if p.get("model"))
+    served_model = model_counts.most_common(1)[0][0] if model_counts else baselines.get("model")
+
     report = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "sample_count": len(confidences),
+        # model identity: a baseline belongs to the model that produced it
+        "model": served_model,
+        "baseline_model": baselines.get("model"),
         # confidence metrics
         "mean_confidence": round(mean_conf, 4),
         "std_confidence": round(std_conf, 4),
@@ -208,6 +250,9 @@ def detect_drift(uri: str, predictions: list[dict], baselines: dict) -> dict | N
         # entropy metrics
         "current_entropy": round(current_entropy, 4),
         "entropy_drift_pct": round(entropy_drift * 100, 2),
+        # ground truth
+        "labelled_count": labelled_count,
+        "ground_truth_accuracy": round(accuracy, 4) if accuracy is not None else None,
         # aggregate
         "drift_detected": drift_detected,
         "severity": severity,
@@ -238,6 +283,7 @@ def send_alerts(report: dict) -> None:
     title = f"🚨 CivicPulse Drift Alert — {severity.upper()}"
     body_lines = [
         f"Severity: {severity.upper()}",
+        f"Model: {report.get('model')} (baseline {report.get('baseline_model')})",
         f"Sample count: {report['sample_count']}",
         f"Mean confidence: {report['mean_confidence']:.4f} (drift {report['mean_drift_pct']:.1f}%)",
         f"Std confidence: {report['std_confidence']:.4f} (drift {report['std_drift_pct']:.1f}%)",
@@ -246,6 +292,12 @@ def send_alerts(report: dict) -> None:
         f"Class distribution: {report.get('class_distribution', {})}",
         f"Timestamp: {report['timestamp']}",
     ]
+    if report.get("ground_truth_accuracy") is not None:
+        body_lines.insert(
+            2,
+            f"Ground-truth accuracy: {report['ground_truth_accuracy']:.4f} "
+            f"({report.get('labelled_count', 0)} labelled)",
+        )
     body = "\n".join(body_lines)
 
     # ── Slack ───────────────────────────────────────────────────────
@@ -328,6 +380,8 @@ def maybe_trigger_retrain(report: dict) -> None:
             "severity": "high",
             "mean_drift_pct": report.get("mean_drift_pct", 0),
             "js_divergence": report.get("js_divergence", 0),
+            "ground_truth_accuracy": report.get("ground_truth_accuracy"),
+            "model": report.get("model"),
         },
     )
     logger.warning("Emitted civicpulse.drift.high — retrain automation should pick this up")

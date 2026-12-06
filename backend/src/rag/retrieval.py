@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
+import numpy as np
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -212,17 +213,56 @@ async def _load_candidates(db: AsyncSession, exclude_issue_id: Optional[int]) ->
 
 
 def _rank_by_vector(issues: list[Issue], query_embedding: list[float]) -> list[tuple[float, Issue]]:
-    ranked: list[tuple[float, Issue]] = []
+    """Rank candidates by cosine similarity, vectorized over the whole corpus.
+
+    The previous per-issue Python loop re-parsed every embedding and recomputed
+    both norms one row at a time; on a page of candidates that is O(N) Python
+    and O(N) JSON decodes even though the work is a single matrix-vector product.
+    Batching in numpy removes the per-row overhead and keeps the same contract:
+    mismatched / zero / non-finite vectors are skipped and results are sorted
+    descending by similarity.
+    """
+    if not issues:
+        return []
+
+    query = np.asarray(query_embedding, dtype=np.float32)
+    query_norm = float(np.linalg.norm(query))
+    if query.size == 0 or query_norm == 0.0:
+        return []
+
+    parsed: list[tuple[np.ndarray, Issue]] = []
     for issue in issues:
         if not issue.embedding:
             continue
         try:
             issue_vec = json.loads(issue.embedding)
-            if not isinstance(issue_vec, list) or len(issue_vec) != len(query_embedding):
-                continue
-            ranked.append((_cosine_similarity(query_embedding, issue_vec), issue))
         except (json.JSONDecodeError, TypeError):
             continue
+        if not isinstance(issue_vec, list) or len(issue_vec) != query.shape[0]:
+            continue
+        try:
+            arr = np.asarray(issue_vec, dtype=np.float32)
+        except (TypeError, ValueError):
+            continue
+        if arr.shape != query.shape or not np.isfinite(arr).all():
+            continue
+        parsed.append((arr, issue))
+
+    if not parsed:
+        return []
+
+    matrix = np.vstack([arr for arr, _ in parsed])
+    norms = np.linalg.norm(matrix, axis=1)
+    denominators = norms * query_norm
+    dot_products = matrix @ query
+    similarities = np.divide(
+        dot_products,
+        denominators,
+        out=np.zeros_like(dot_products),
+        where=denominators != 0,
+    )
+
+    ranked = [(float(sim), issue) for sim, (_, issue) in zip(similarities, parsed)]
     ranked.sort(key=lambda x: x[0], reverse=True)
     return ranked
 

@@ -11,13 +11,14 @@ Two modes:
 
 from __future__ import annotations
 
+import concurrent.futures
 import logging
 import random
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import numpy as np
 from PIL import Image
@@ -32,6 +33,10 @@ from PIL import Image
 from src.ml.inference.predict import MODELS_DIR
 
 logger = logging.getLogger(__name__)
+
+# Bounded, fire-and-forget writer for A/B comparison documents. A Mongo blip
+# must not add latency to (or fail) an upload request.
+_AB_LOG_EXECUTOR = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="ab-log")
 
 CHAMPION_PATH = MODELS_DIR / "model.pth"
 CHAMPION_ONNX = MODELS_DIR / "model.onnx"
@@ -251,6 +256,63 @@ class ABTestPredictor:
         except Exception as e:
             logger.warning("Failed to load PyTorch model %s: %s", path, e)
             return None
+
+    def log_result(self, result: ABTestResult, *, prediction_id: str | None = None) -> None:
+        """Persist one champion/challenger comparison (``log_to_db`` control).
+
+        Fire-and-forget and fail-open: the served prediction is already written
+        by ``predict_issue``; this document is the A/B evidence used to decide
+        whether a challenger should be promoted. ``prediction_id`` ties both
+        documents together for later labelled-accuracy comparison.
+        """
+        if not self.config.log_to_db:
+            return
+
+        champion = result.champion
+        challenger = result.challenger
+        record = {
+            "prediction_id": prediction_id,
+            "chosen": result.chosen,
+            "is_shadow": result.is_shadow,
+            "timestamp": result.timestamp,
+            "champion": {
+                "label": champion.label,
+                "confidence": champion.confidence,
+                "model_type": champion.model_type,
+                "inference_time_ms": champion.inference_time_ms,
+            },
+            "challenger": (
+                {
+                    "label": challenger.label,
+                    "confidence": challenger.confidence,
+                    "model_type": challenger.model_type,
+                    "inference_time_ms": challenger.inference_time_ms,
+                }
+                if challenger is not None
+                else None
+            ),
+            "agree": (challenger.label == champion.label) if challenger is not None else None,
+        }
+
+        def _write() -> None:
+            try:
+                from pymongo import MongoClient
+
+                from src.core.config import settings
+
+                client: Any = MongoClient(
+                    settings.MONGODB_URI,
+                    serverSelectionTimeoutMS=1500,
+                    connectTimeoutMS=1500,
+                )
+                try:
+                    client[settings.MONGODB_DB]["ab_predictions"].insert_one(record)
+                finally:
+                    client.close()
+            except Exception:  # noqa: BLE001 - analytics is best-effort
+                logger.debug("A/B logging failed (non-fatal)")
+
+        _AB_LOG_EXECUTOR.submit(_write)
 
     def get_stats(self) -> dict:
         """Get A/B test traffic statistics."""

@@ -41,6 +41,10 @@ class Issue(Base):
     review_required: Mapped[bool] = mapped_column(Boolean, default=False)
     model_used: Mapped[str | None] = mapped_column(String, nullable=True)
     probabilities: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    # Stable id shared with the MongoDB ``predictions`` document written at
+    # inference time. Admin review uses it to attach the human label, which is
+    # the only ground truth the drift flow can score the served model against.
+    prediction_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     metadata_: Mapped[dict | None] = mapped_column("metadata", JSONB, nullable=True)
     embedding: Mapped[str | None] = mapped_column(Text, nullable=True)
 

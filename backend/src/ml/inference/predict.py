@@ -5,12 +5,15 @@ import json
 import logging
 import threading
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from PIL import Image
+
+from src.core.observability import record_ml_inference
 
 logger = logging.getLogger(__name__)
 
@@ -212,9 +215,13 @@ def predict_issue(image: Image.Image) -> dict:
     Prefers ONNX Runtime (faster on CPU), falls back to PyTorch.
     Logs prediction to MongoDB for drift detection.
 
-    Returns {"label": str, "confidence": float, "probabilities": dict}.
+    Returns {"label": str, "confidence": float, "probabilities": dict,
+    "prediction_id": str}. The id is the correlation key written to the MongoDB
+    ``predictions`` document and stored on the Issue, so admin review can attach
+    a human label to the exact prediction the drift flow will score.
     """
     start_time = time.perf_counter()
+    prediction_id = uuid.uuid4().hex
     session = _get_onnx_session()
 
     if session is not None:
@@ -255,19 +262,39 @@ def predict_issue(image: Image.Image) -> dict:
 
     elapsed_ms = (time.perf_counter() - start_time) * 1000
     label = CLASS_NAMES[pred_idx] if isinstance(pred_idx, int) else CLASS_NAMES[int(pred_idx)]
+    model_name = f"mobilenet_v2_{model_type}"
+    confidence_value = round(confidence, 4) if isinstance(confidence, float) else round(float(confidence), 4)
 
     result = {
+        "prediction_id": prediction_id,
         "label": label,
-        "confidence": round(confidence, 4) if isinstance(confidence, float) else round(float(confidence), 4),
+        "confidence": confidence_value,
         "probabilities": all_probs,
-        "model": f"mobilenet_v2_{model_type}",
+        "model": model_name,
         "model_path": model_path,
         "adapter_path": str(ADAPTER_DIR) if ADAPTER_DIR.exists() else None,
         "inference_time_ms": round(elapsed_ms, 2),
     }
 
+    # Inference telemetry is a no-op until OTLP metrics are wired; it never
+    # gates the response. Latency is recorded in seconds (OTel convention).
+    record_ml_inference(
+        label=label,
+        confidence=confidence_value,
+        model=model_name,
+        duration_seconds=elapsed_ms / 1000.0,
+    )
     _log_prediction_for_drift(result)
     return result
+
+
+def log_prediction_for_drift(result: dict) -> None:
+    """Public seam for inference paths that bypass ``predict_issue`` (A/B).
+
+    Keeping the write in one place means the drift flow sees the exact same
+    document shape and id contract no matter which path served the request.
+    """
+    _log_prediction_for_drift(result)
 
 
 _MONGO_CLIENT: "object | None" = None
@@ -303,12 +330,21 @@ def _get_mongo_client():
 
 def _log_prediction_for_drift(result: dict):
     """Log prediction to MongoDB for drift detection (non-blocking, fire-and-forget)."""
+    prediction_id = result.get("prediction_id") or uuid.uuid4().hex
     record = {
+        # The string id is the correlation key. Admin review writes the human
+        # label back to this same document via the Issue.prediction_id column;
+        # without an explicit _id the two could never be joined reliably.
+        "_id": prediction_id,
+        "prediction_id": prediction_id,
         "predicted_label": result["label"],
         "confidence": result["confidence"],
         "probabilities": result["probabilities"],
         "model": result["model"],
         "inference_time_ms": result["inference_time_ms"],
+        "actual_label": None,
+        "labeled_at": None,
+        "labeled_by": None,
         "created_at": datetime.now(timezone.utc),
     }
 

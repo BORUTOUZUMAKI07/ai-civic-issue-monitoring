@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import logging
+import threading
+import time
+from collections import OrderedDict
 from typing import Any, Optional
 
 import httpx
@@ -17,6 +20,41 @@ HF_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 # the first embedding, so the call overrides the timeout. Keeping it explicit
 # preserves the pre-pooling behavior instead of silently shortening the budget.
 HF_TIMEOUT_SECONDS = 30.0
+
+# Small in-process embedding cache. Retrieval embeds the same report/description
+# text more than once (classification context, retrieval probe, retries), and
+# every uncached call is a paid/rate-limited network round trip. Caching is
+# deliberately gated on HF_TOKEN: the unit tests exercise the direct HTTP path
+# with no token and expect one call each time, so they keep exact prior behavior.
+_EMBEDDING_CACHE_TTL_SECONDS = 3600.0
+_EMBEDDING_CACHE_MAX = 512
+_embedding_cache: "OrderedDict[str, tuple[float, list[float]]]" = OrderedDict()
+_embedding_cache_lock = threading.Lock()
+
+
+def _embedding_cache_enabled() -> bool:
+    return bool(settings.HF_TOKEN)
+
+
+def _cache_get(text: str) -> Optional[list[float]]:
+    now = time.monotonic()
+    with _embedding_cache_lock:
+        entry = _embedding_cache.get(text)
+        if entry is None:
+            return None
+        if now - entry[0] > _EMBEDDING_CACHE_TTL_SECONDS:
+            _embedding_cache.pop(text, None)
+            return None
+        _embedding_cache.move_to_end(text)
+        return entry[1]
+
+
+def _cache_put(text: str, vector: list[float]) -> None:
+    with _embedding_cache_lock:
+        _embedding_cache[text] = (time.monotonic(), vector)
+        _embedding_cache.move_to_end(text)
+        while len(_embedding_cache) > _EMBEDDING_CACHE_MAX:
+            _embedding_cache.popitem(last=False)
 
 
 def _hf_headers() -> dict[str, str]:
@@ -40,13 +78,19 @@ async def _post_embedding(url: str, payload: dict[str, Any], headers: dict[str, 
 
 
 async def generate_embedding(text: str) -> Optional[list[float]]:
-    """Generate embedding via HuggingFace Inference API."""
+    """Generate embedding via HuggingFace Inference API (LRU/TTL cached with a token)."""
+    if _embedding_cache_enabled():
+        cached = _cache_get(text)
+        if cached is not None:
+            return cached
     try:
         url = HF_API_URL.format(model=HF_MODEL)
         resp = await _post_embedding(url, {"inputs": text}, _hf_headers())
         resp.raise_for_status()
         data = resp.json()
         if isinstance(data, list) and len(data) > 0:
+            if _embedding_cache_enabled():
+                _cache_put(text, data)
             return data
         return None
     except Exception as e:

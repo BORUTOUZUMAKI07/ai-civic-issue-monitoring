@@ -137,7 +137,7 @@ async def review_issue(
     user: User = Depends(get_current_active_user),
 ):
     require_admin(user)
-    issue = await IssueService(db).review_issue(issue_id, body.action, body.new_type)
+    issue = await IssueService(db).review_issue(issue_id, body.action, body.new_type, labeled_by=user.id)
 
     if issue is None:
         # A rejected issue is deleted, so the cached dashboard counts are stale.

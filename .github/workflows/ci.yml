@@ -125,6 +125,26 @@ jobs:
           cache: true
       - run: pixi run -e default test-ci
 
+  # Offline ML regression gate. The classifier golden set and the per-class
+  # macro-F1 threshold existed in scripts/evaluate_ml.py, but no workflow ever
+  # called it, so a change to keywords, taxonomy, or the model could regress
+  # quality while every unit test stayed green. Runs fully offline.
+  backend-ml-eval:
+    name: Backend ML Eval
+    needs: [backend-lint, backend-typecheck]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: prefix-dev/setup-pixi@v0.8.8
+        with:
+          pixi-version: v0.62.2
+          environments: default
+          cache: true
+      - run: pixi run -e default evaluate-ml
+
   # SAST + dependency audit, wired together as one job. `security` is bandit
   # over `backend/src`; `security-audit` is pip-audit against the whole active
   # environment with a documented allowlist held in backend/scripts/audit_deps.py
@@ -468,7 +488,7 @@ jobs:
   docker-ghcr:
     name: Docker → GHCR
     runs-on: ubuntu-latest
-    needs: [secret-scan, backend-lint, backend-typecheck, backend-test, backend-security, backend-integration, performance-loadtest, frontend-lint, frontend-typecheck, frontend-security, frontend-test, frontend-build, frontend-e2e, prefect-test]
+    needs: [secret-scan, backend-lint, backend-typecheck, backend-test, backend-security, backend-integration, backend-ml-eval, performance-loadtest, frontend-lint, frontend-typecheck, frontend-security, frontend-test, frontend-build, frontend-e2e, prefect-test]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
@@ -511,7 +531,7 @@ jobs:
     name: Docker → DockerHub
     runs-on: ubuntu-latest
     # backend-security (and friends) must pass before a tag ships images.
-    needs: [secret-scan, backend-lint, backend-typecheck, backend-test, backend-security, backend-integration, performance-loadtest, frontend-lint, frontend-typecheck, frontend-security, frontend-test, frontend-build, frontend-e2e, prefect-test]
+    needs: [secret-scan, backend-lint, backend-typecheck, backend-test, backend-security, backend-integration, backend-ml-eval, performance-loadtest, frontend-lint, frontend-typecheck, frontend-security, frontend-test, frontend-build, frontend-e2e, prefect-test]
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
       # A job-level `if:` cannot read the `secrets` context, so the credential
