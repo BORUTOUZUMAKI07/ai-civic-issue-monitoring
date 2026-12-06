@@ -252,6 +252,14 @@ def create_app(lifespan_override=None):
                 "auth_services": {
                     "gmail_configured": gmail_configured(),
                 },
+                # Provider diagnostics only: name/model/booleans, never the key.
+                # This is how an operator confirms a Groq rollout took effect.
+                "llm": {
+                    "provider": settings.LLM_PROVIDER,
+                    "model": settings.LLM_MODEL,
+                    "configured": bool(settings.LLM_API_KEY),
+                    "rag_classify_enabled": settings.RAG_CLASSIFY_ENABLED,
+                },
             },
         )
 

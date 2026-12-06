@@ -52,10 +52,12 @@ exactly this.
    `${SECRET_KEY:?SECRET_KEY must be set (see docker/.env.example)}` fails fast
    at interpolation when the var is missing, in dev and production alike. A
    checked-in `docker/.env.example` documents the production set (`SECRET_KEY`,
-   `OPENAI_API_KEY`, `HF_TOKEN`, `NEW_RELIC_LICENSE_KEY`, Upgrade credentials)
+   `GROQ_API_KEY`, `HF_TOKEN`, `NEW_RELIC_LICENSE_KEY`, Upgrade credentials)
    and the one-liner for generating a key (`python -c 'import secrets;
-   print(secrets.token_urlsafe(64))'`). `OPENAI_API_KEY`/`HF_TOKEN` default to
+   print(secrets.token_urlsafe(64))'`). `GROQ_API_KEY`/`HF_TOKEN` default to
    empty — the app is fail-open on LLM calls — so dev boots without keys.
+   (Groq is the current default provider; the legacy `OPENAI_*` names remain a
+   deprecated fallback and are documented in the same file.)
 6. **README** documents `docker compose --profile dev up --build` as the
    one-command boot (and fixes the `docker-compose` → `docker compose` incantation).
 

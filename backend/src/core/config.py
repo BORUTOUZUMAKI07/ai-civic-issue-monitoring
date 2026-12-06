@@ -292,7 +292,16 @@ class Settings(BaseSettings):
     MLFLOW_TRACKING_USERNAME: Optional[str] = None
     MLFLOW_TRACKING_PASSWORD: Optional[str] = None
 
-    # --- LLM Provider (OpenAI / Groq) ---
+    # --- LLM Provider (Groq first, OpenAI-compatible) ---
+    # CivicPulse standardises on Groq's free tier. The OpenAI-compatible SDK is
+    # reused unchanged, so only key/base URL/model differ. ``OPENAI_*`` remains
+    # as a deprecated fallback: an existing OpenAI deployment keeps working, and
+    # ``GROQ_*`` wins whenever ``GROQ_API_KEY`` is set. Use ``settings.LLM_*``
+    # (resolved properties below), never the raw provider fields, so callers
+    # cannot accidentally read the wrong provider.
+    GROQ_API_KEY: Optional[str] = None
+    GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
+    GROQ_MODEL: str = "llama-3.1-8b-instant"
     OPENAI_API_KEY: Optional[str] = None
     OPENAI_BASE_URL: str = "https://api.openai.com/v1"
     OPENAI_MODEL: str = "llama-3.1-8b-instant"
@@ -302,9 +311,46 @@ class Settings(BaseSettings):
     # the old, unused fields implied a configurable OpenAI embedding model the
     # code never read and a dimension (1536) that did not match the actual vectors.
     # Outbound LLM resilience: a shared client with a hard per-request timeout
-    # and bounded retries, so one slow OpenAI call cannot pin a worker forever.
+    # and bounded retries, so one slow LLM call cannot pin a worker forever.
     OPENAI_TIMEOUT_SECONDS: float = 30.0
     OPENAI_MAX_RETRIES: int = 2
+
+    @property
+    def LLM_API_KEY(self) -> Optional[str]:
+        """The active provider key: Groq when present, else the OpenAI fallback."""
+        return self.GROQ_API_KEY or self.OPENAI_API_KEY or None
+
+    @property
+    def LLM_BASE_URL(self) -> str:
+        """Base URL for the active provider.
+
+        With no key configured (e.g. import-time in tests) this still advertises
+        the production default so /health/telemetry is truthful about the target.
+        """
+        if self.GROQ_API_KEY:
+            return self.GROQ_BASE_URL
+        if self.OPENAI_API_KEY:
+            return self.OPENAI_BASE_URL
+        return self.GROQ_BASE_URL
+
+    @property
+    def LLM_MODEL(self) -> str:
+        """Model name for the active provider."""
+        if self.GROQ_API_KEY:
+            return self.GROQ_MODEL
+        if self.OPENAI_API_KEY:
+            return self.OPENAI_MODEL
+        return self.GROQ_MODEL
+
+    @property
+    def LLM_PROVIDER(self) -> str:
+        """Human-readable provider label derived from the resolved base URL."""
+        base = self.LLM_BASE_URL.lower()
+        if "groq.com" in base:
+            return "groq"
+        if "openai.com" in base:
+            return "openai"
+        return "openai-compatible"
 
     # --- HuggingFace (embeddings) ---
     HF_TOKEN: Optional[str] = None

@@ -68,6 +68,8 @@ Later changes: **Render Dashboard → civicpulse-api → Environment → Environ
 | `AWS_ACCESS_KEY_ID` | Neon Storage access key ID |
 | `AWS_SECRET_ACCESS_KEY` | Neon Storage secret access key |
 | `OTLP_AUTH_USER`, `OTLP_AUTH_PASSWORD` | The **same** generated Basic-auth pair entered on the collector |
+| `GROQ_API_KEY` | Groq API key (free tier). The classifier falls back to keywords when unset. |
+| `HF_TOKEN` | HuggingFace embeddings (retrieval/RAG); keyword retrieval when unset. |
 
 Already set in `render.yaml`, so do not re-enter unless you change them later:
 
@@ -124,7 +126,8 @@ Optional Render variables, only when you actually use those services:
 
 | Variable | Purpose |
 | :--- | :--- |
-| `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_API_KEY` | Groq/OpenAI classifier. Without a key the app falls back to keyword classification. |
+| `GROQ_API_KEY` | Groq API key (free tier). Without a key the app falls back to keyword classification. `OPENAI_*` remains a deprecated fallback. |
+| `GROQ_MODEL`, `GROQ_BASE_URL` | Optional overrides; defaults are `llama-3.1-8b-instant` and `https://api.groq.com/openai/v1`. |
 | `HF_TOKEN` | HuggingFace embeddings. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth login. Also reused to refresh the Gmail API mail token; they do **not** grant Gmail access by themselves. |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub OAuth. |

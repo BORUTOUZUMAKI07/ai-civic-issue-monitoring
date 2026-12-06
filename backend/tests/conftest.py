@@ -48,6 +48,13 @@ os.environ.update({
     "MONGODB_DB": "civicpulse_test",               # isolated DB name
     "ENVIRONMENT": "testing",
     "OPENAI_API_KEY": "",                           # disable LLM calls
+    "GROQ_API_KEY": "",                             # disable LLM calls
+    # Empty on purpose: the embedding TTL/LRU cache is gated on HF_TOKEN, and
+    # the HTTP-client tests assert one network call per generate_embedding().
+    # A developer's local backend/.env commonly sets HF_TOKEN, so without this
+    # override those tests would see a cached vector instead of the mocked HTTP
+    # failure they are exercising. An explicit env var wins over .env.
+    "HF_TOKEN": "",
     "NEW_RELIC_LICENSE_KEY": "",                    # disable APM
     "MLFLOW_TRACKING_URI": "",
     "AB_TEST_ENABLED": "false",

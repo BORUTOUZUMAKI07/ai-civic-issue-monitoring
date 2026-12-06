@@ -49,6 +49,9 @@ async def test_preclassified_trusted_when_rag_disabled(monkeypatch: pytest.Monke
 async def test_low_confidence_consults_llm_with_context(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "RAG_CLASSIFY_ENABLED", True)
     monkeypatch.setattr(settings, "RAG_CLASSIFY_MIN_CONFIDENCE", 0.6)
+    # Groq is the default provider; pin it so the source label is deterministic
+    # regardless of any OPENAI_* fallback set in a developer's local .env.
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "test-groq-key")
     llm = AsyncMock(return_value=("garbage", 3, 0.9))
     monkeypatch.setattr("src.agents.classifier._openai_classify", llm)
 
@@ -61,7 +64,7 @@ async def test_low_confidence_consults_llm_with_context(monkeypatch: pytest.Monk
         }
     )
 
-    assert result["result"]["classification_source"] == "openai+rag"
+    assert result["result"]["classification_source"] == "groq+rag"
     assert result["category"] == "garbage"
     assert result["result"]["rag_context_used"] is True
     llm.assert_awaited_once()

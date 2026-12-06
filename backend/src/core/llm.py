@@ -34,11 +34,12 @@ def get_openai_client() -> AsyncOpenAI:
     global _client
     if _client is None:
         _client = AsyncOpenAI(
-            # The classifier guards on OPENAI_API_KEY before ever calling this,
-            # so a real key is normally present. The placeholder keeps client
-            # construction itself from raising when a key is genuinely missing.
-            api_key=settings.OPENAI_API_KEY or "unset",
-            base_url=settings.OPENAI_BASE_URL,
+            # The classifier guards on settings.LLM_API_KEY (Groq by default,
+            # OpenAI fallback) before ever calling this, so a real key is
+            # normally present. The placeholder keeps client construction itself
+            # from raising when a key is genuinely missing.
+            api_key=settings.LLM_API_KEY or "unset",
+            base_url=settings.LLM_BASE_URL,
             timeout=settings.OPENAI_TIMEOUT_SECONDS,
             max_retries=settings.OPENAI_MAX_RETRIES,
         )

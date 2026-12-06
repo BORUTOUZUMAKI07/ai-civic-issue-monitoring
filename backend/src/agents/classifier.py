@@ -64,14 +64,18 @@ def _keyword_classify(text: str) -> tuple[str, int, float]:
 
 
 async def _openai_classify(text: str, rag_context: str = "") -> tuple[str, int, float] | None:
-    """Use OpenAI to classify the issue. Returns (category, severity, confidence) or None on failure.
+    """Use the LLM (Groq by default) to classify. Returns (category, severity, confidence) or None.
+
+    The provider is whatever ``settings.LLM_*`` resolves to; the function name is
+    retained for the OpenAI-compatible transport it uses and for callers/tests
+    that import it directly.
 
     ``rag_context`` is the rendered block of similar historical issues from the
     retrieval layer (see ``src/rag/context.py``). When present it is injected into
     the prompt so the model can lean on recurring local patterns; it never
     replaces the current report, which remains the primary signal.
     """
-    if not settings.OPENAI_API_KEY:
+    if not settings.LLM_API_KEY:
         return None
 
     try:
@@ -106,7 +110,7 @@ Respond with ONLY a JSON object:
         # Shared client (connection pooling + timeout + SDK retries) wrapped in
         # a tenacity backoff for transient upstream failures; see src/core/llm.
         response = await chat_completion_retryable(
-            model=settings.OPENAI_MODEL,
+            model=settings.LLM_MODEL,
             messages=[{"role": "user", "content": prompt}],
             temperature=0.1,
             max_tokens=200,
@@ -127,7 +131,7 @@ Respond with ONLY a JSON object:
         confidence = max(0.1, min(0.99, confidence))
 
         logger.info(
-            "OpenAI classification: category=%s, severity=%d, confidence=%.2f",
+            "LLM classification: category=%s, severity=%d, confidence=%.2f",
             category,
             severity,
             confidence,
@@ -135,14 +139,14 @@ Respond with ONLY a JSON object:
         return category, severity, confidence
 
     except Exception as e:
-        logger.warning("OpenAI classification failed, falling back to keywords: %s", e)
+        logger.warning("LLM classification failed, falling back to keywords: %s", e)
         return None
 
 
 async def classify_issue(state: AgentState) -> dict[str, Any]:
-    """Classify issue using OpenAI with keyword fallback.
+    """Classify issue using the LLM with keyword fallback.
 
-    Priority: OpenAI (optionally RAG-assisted) → keyword matching → default.
+    Priority: LLM (optionally RAG-assisted) → keyword matching → default.
 
     When ``RAG_CLASSIFY_ENABLED`` is on and the intake gate preclassified the
     report with low confidence, the LLM is consulted *with* the retrieved
@@ -174,7 +178,8 @@ async def classify_issue(state: AgentState) -> dict[str, Any]:
 
         if openai_result:
             category, severity, confidence = openai_result
-            source = "openai+rag" if rag_context else "openai"
+            provider = settings.LLM_PROVIDER
+            source = f"{provider}+rag" if rag_context else provider
         elif preclassified:
             # LLM unavailable/failed — keep the gate's label rather than guessing.
             category = existing_category
