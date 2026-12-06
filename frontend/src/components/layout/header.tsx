@@ -16,6 +16,7 @@ import { useNotifications, markAllRead } from "@/lib/notifications"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { ThemeToggle } from "@/components/ui/theme-toggle"
+import { InstallAppButton } from "@/components/pwa/install-app-button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -115,6 +116,7 @@ export function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }) {
           </div>
         </form>
 
+        <InstallAppButton showLabel={false} />
         <ThemeToggle />
 
         <Popover

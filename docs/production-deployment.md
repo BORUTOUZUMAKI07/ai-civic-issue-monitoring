@@ -331,6 +331,30 @@ authenticated checks, run
 `gh workflow run smoke.yml` with `base_url=https://civicpulse-civic-ai8.vercel.app`
 once the collector and backend are Live and the frontend build is `READY`.
 
+### Verify the installable app (PWA)
+
+The frontend ships its own manifest and service worker — no third-party PWA
+dependency. After a deploy, confirm the install surface is live:
+
+```text
+GET /manifest.webmanifest → 200, application/manifest+json
+GET /sw.js                → 200, Cache-Control: max-age=0, must-revalidate
+GET /offline              → 200
+GET /icons/icon-192.png   → 200
+```
+
+The landing page HTML should include `<link rel="manifest">`,
+`apple-touch-icon`, and `theme-color`. In Chrome/Edge the header shows an
+**Install app** button only when the browser fires `beforeinstallprompt`
+(manifest + worker + HTTPS); on iOS the same control opens Share → Add to Home
+Screen instructions. Opening the installed app should use standalone display,
+with no browser chrome.
+
+The service worker caches only the public landing page, `/offline`, icons, the
+manifest and hashed `/_next/static/` assets. It never caches `/api/*` or
+authenticated HTML. When changing `frontend/public/sw.js`, bump its `VERSION`
+constant so existing clients drop the old caches on activate.
+
 ---
 
 ## 3. Deploy order

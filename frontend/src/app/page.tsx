@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
+import { InstallAppButton } from "@/components/pwa/install-app-button";
 import { ScrollReveal } from "@/components/shared/ScrollReveal";
 import { LiveStats } from "@/components/marketing/live-stats";
 import {
@@ -123,6 +124,7 @@ export default function LandingPage() {
             </Link>
           </div>
           <div className="flex items-center gap-3">
+            <InstallAppButton />
             <Button variant="ghost" size="sm" asChild>
               <Link href="/login">Sign In</Link>
             </Button>
