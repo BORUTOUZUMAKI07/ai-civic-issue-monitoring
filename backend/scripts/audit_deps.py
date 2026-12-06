@@ -97,24 +97,14 @@ IGNORED: dict[str, str] = {
     # request, so the confusion is unreachable. python-jose is unmaintained;
     # migrate to PyJWT and delete this entry.
     "CVE-2026-85394": "python-jose: alg confusion needs attacker-supplied public key; HS256 + fixed SECRET_KEY only",
-    # -- brotli/filelock/gitpython/setuptools (transitive, fix available) ---
+    # -- brotli/gitpython/setuptools (transitive, fix available) ---
     "PYSEC-2026-4322": "brotli: fixed in 1.2.1; transitive, no direct call path",
     "GHSA-9v8h-qqgm-4m35": "brotli: fixed in 1.2.1",
-    "CVE-2026-112940": "filelock: fixed in 4.2.1; dev tooling transitive",
-    "CVE-2026-112913": "filelock: fixed in 4.2.1; dev tooling transitive",
-    "CVE-2026-112907": "filelock: fixed in 4.2.1; dev tooling transitive",
     "CVE-2026-114145": "gitpython: fixed in 3.2.1; needs attacker repo, dvc pull only from owned remotes",
     "GHSA-xmj3-9gf7-h52w": "setuptools: fixed in 84.1.0; build tooling",
-    # ── filelock 3.32.0 (transitive dev tooling; fixed in 4.2.1) ─────────────
-    "CVE-2026-112938": "filelock: fixed in 4.2.1; dev tooling transitive",
-    "CVE-2026-112936": "filelock: fixed in 4.0.9; dev tooling transitive",
-    "CVE-2026-112910": "filelock: fixed in 4.2.1; dev tooling transitive",
-    "CVE-2026-112909": "filelock: fixed in 4.2.1; dev tooling transitive",
-    "CVE-2026-112911": "filelock: fixed in 4.2.1; dev tooling transitive",
-    "CVE-2026-112939": "filelock: fixed in 4.2.1; dev tooling transitive",
-    "CVE-2026-112915": "filelock: fixed in 4.2.1; dev tooling transitive",
-    "CVE-2026-112935": "filelock: fixed in 4.2.1; dev tooling transitive",
-    "CVE-2026-112908": "filelock: fixed in 4.2.1; dev tooling transitive",
+    # ── filelock: now floored at >=4.3.0 in pixi.toml, so the 3.32.0 batch
+    #    (CVE-2026-112907/.../112940) no longer applies and its allowlist
+    #    entries were removed. Re-add only if the floor is ever lowered. ─────
     # ── gitpython 3.1.53 (conda transitive of dvc; fixed in 3.2.0) ───────────
     "CVE-2026-110859": "gitpython: fixed in 3.2.0; needs attacker repo, dvc pull only from owned remotes",
     "CVE-2026-110858": "gitpython: fixed in 3.2.0; needs attacker repo, dvc pull only from owned remotes",
