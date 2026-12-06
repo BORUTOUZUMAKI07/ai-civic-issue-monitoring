@@ -277,8 +277,6 @@ class Settings(BaseSettings):
 
     # --- ML Model ---
     MODEL_PATH: str = "models/model.pth"
-    DRIFT_WINDOW_SIZE: int = 10
-    DRIFT_ALERT_THRESHOLD: float = 0.05
 
     # --- A/B Testing ---
     AB_TEST_ENABLED: bool = False

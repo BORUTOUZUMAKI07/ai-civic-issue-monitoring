@@ -111,3 +111,42 @@ def test_client_ip_ignores_forwarded_header_from_an_untrusted_peer(monkeypatch) 
     monkeypatch.setattr(settings, "TRUSTED_PROXIES", ["10.0.0.1"])
     request = _request("198.51.100.4", headers=[(b"x-forwarded-for", b"203.0.113.9")])
     assert _client_ip(request) == "198.51.100.4"
+
+
+async def _run_dispatch(monkeypatch, *, user_id: str | None) -> list[str]:
+    """Run the middleware once and return the bucket keys it consumed."""
+    from starlette.responses import Response
+
+    from src.middleware import rate_limit as rl
+
+    calls: list[str] = []
+
+    async def fake_consume(key, capacity, refill, **kwargs):
+        calls.append(key)
+        return _result()
+
+    monkeypatch.setattr(rl, "consume_rate_limit", fake_consume)
+    monkeypatch.setattr(rl, "_user_id_from_request", lambda request: user_id)
+
+    middleware = rl.RateLimitMiddleware(app=None)
+    request = _request("10.0.0.5")
+
+    async def call_next(req):
+        return Response("ok")
+
+    response = await middleware.dispatch(request, call_next)
+    assert response.status_code == 200
+    return calls
+
+
+async def test_authenticated_traffic_is_bucketed_by_user_not_shared_ip(monkeypatch) -> None:
+    # Behind a platform proxy every request shares the proxy's IP; charging that
+    # bucket for signed-in users would let one account throttle all of them.
+    calls = await _run_dispatch(monkeypatch, user_id="42")
+    assert calls == ["rl:user:42"]
+
+
+async def test_anonymous_traffic_falls_back_to_the_ip_bucket(monkeypatch) -> None:
+    calls = await _run_dispatch(monkeypatch, user_id=None)
+    assert calls == ["rl:ip:10.0.0.5"]
+

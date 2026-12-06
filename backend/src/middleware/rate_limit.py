@@ -126,21 +126,38 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return cast(Response, await call_next(request))
 
         client_ip = _client_ip(request)
-        ip_result = await consume_rate_limit(
-            f"rl:ip:{client_ip}",
-            settings.RATE_LIMIT_IP_CAPACITY,
-            settings.RATE_LIMIT_IP_REFILL,
-        )
-        if not ip_result.allowed:
-            return _too_many_requests(ip_result)
+        user_id = _user_id_from_request(request)
+
+        # An identified caller is limited per account; anonymous traffic falls
+        # back to the per-IP bucket. The per-IP bucket used to be checked for
+        # *everyone*, which was wrong once the app runs behind a platform proxy:
+        # `request.client.host` is then the proxy's address, so every signed-in
+        # user shared one bucket and one busy account could 429 the whole
+        # service. Per-user limits bound each account on their own, so the
+        # shared bucket is only needed for callers we cannot identify.
+        applied: list[RateLimitResult] = []
+        if user_id:
+            user_result = await consume_rate_limit(
+                f"rl:user:{user_id}",
+                settings.RATE_LIMIT_USER_CAPACITY,
+                settings.RATE_LIMIT_USER_REFILL,
+            )
+            if not user_result.allowed:
+                return _too_many_requests(user_result)
+            applied.append(user_result)
+        else:
+            ip_result = await consume_rate_limit(
+                f"rl:ip:{client_ip}",
+                settings.RATE_LIMIT_IP_CAPACITY,
+                settings.RATE_LIMIT_IP_REFILL,
+            )
+            if not ip_result.allowed:
+                return _too_many_requests(ip_result)
+            applied.append(ip_result)
 
         # The headers reflect the *tightest* bucket that applied: a per-route
         # bucket when the path is expensive, the per-user bucket when the caller
         # is identified, the per-IP bucket otherwise.
-        applied = [ip_result]
-
-        user_id = _user_id_from_request(request)
-
         route = _route_budget(request.url.path)
         if route is not None:
             identity = f"user:{user_id}" if user_id else f"ip:{client_ip}"
@@ -152,16 +169,6 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             if not route_result.allowed:
                 return _too_many_requests(route_result)
             applied.append(route_result)
-
-        if user_id:
-            user_result = await consume_rate_limit(
-                f"rl:user:{user_id}",
-                settings.RATE_LIMIT_USER_CAPACITY,
-                settings.RATE_LIMIT_USER_REFILL,
-            )
-            if not user_result.allowed:
-                return _too_many_requests(user_result)
-            applied.append(user_result)
 
         try:
             request.state.user_id = int(user_id) if user_id else None

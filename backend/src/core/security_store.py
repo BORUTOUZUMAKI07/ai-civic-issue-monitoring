@@ -12,6 +12,7 @@ enable a replay or keep a revoked credential alive.
 from __future__ import annotations
 
 import logging
+from functools import partial
 from typing import Any, Awaitable, Callable
 
 from src.core import redis as redis_module
@@ -62,7 +63,7 @@ async def mark_revoked(key: str, ttl_seconds: int) -> None:
 async def delete_keys(*keys: str) -> None:
     """Delete keys one by one; any failure fails the whole operation."""
     for key in keys:
-        await _guarded("session cleanup", lambda: redis_module.redis_client.delete(key))
+        await _guarded("session cleanup", partial(redis_module.redis_client.delete, key))
 
 
 async def blacklist_jti(jti: str, ttl_seconds: int) -> None:
@@ -81,7 +82,7 @@ async def is_blacklisted(jti: str) -> bool:
 async def is_revoked(*keys: str) -> bool:
     """True if any key carries a revocation marker; store failure raises."""
     for key in keys:
-        result = await _guarded("revocation check", lambda: redis_module.redis_client.get(key))
+        result = await _guarded("revocation check", partial(redis_module.redis_client.get, key))
         if result:
             return True
     return False
