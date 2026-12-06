@@ -77,7 +77,7 @@ services:
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL
-        value: llama-3.1-8b-instant
+        value: openai/gpt-oss-20b
       # Refresh the LLM model/URL without a code change if Groq renames either.
       - key: GROQ_BASE_URL
         value: https://api.groq.com/openai/v1

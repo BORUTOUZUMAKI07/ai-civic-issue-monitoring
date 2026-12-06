@@ -301,7 +301,10 @@ class Settings(BaseSettings):
     # cannot accidentally read the wrong provider.
     GROQ_API_KEY: Optional[str] = None
     GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
-    GROQ_MODEL: str = "llama-3.1-8b-instant"
+    # Groq retired llama-3.1-8b-instant from the free-tier catalog; gpt-oss-20b
+    # is the current small, fast, JSON-mode-capable default. Override with
+    # GROQ_MODEL if the catalog changes again.
+    GROQ_MODEL: str = "openai/gpt-oss-20b"
     OPENAI_API_KEY: Optional[str] = None
     OPENAI_BASE_URL: str = "https://api.openai.com/v1"
     OPENAI_MODEL: str = "llama-3.1-8b-instant"

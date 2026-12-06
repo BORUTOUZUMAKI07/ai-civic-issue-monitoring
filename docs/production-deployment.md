@@ -127,7 +127,7 @@ Optional Render variables, only when you actually use those services:
 | Variable | Purpose |
 | :--- | :--- |
 | `GROQ_API_KEY` | Groq API key (free tier). Without a key the app falls back to keyword classification. `OPENAI_*` remains a deprecated fallback. |
-| `GROQ_MODEL`, `GROQ_BASE_URL` | Optional overrides; defaults are `llama-3.1-8b-instant` and `https://api.groq.com/openai/v1`. |
+| `GROQ_MODEL`, `GROQ_BASE_URL` | Optional overrides; defaults are `openai/gpt-oss-20b` and `https://api.groq.com/openai/v1`. |
 | `HF_TOKEN` | HuggingFace embeddings. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth login. Also reused to refresh the Gmail API mail token; they do **not** grant Gmail access by themselves. |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub OAuth. |

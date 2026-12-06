@@ -37,7 +37,7 @@ services:
       # Groq is the default LLM provider (free tier). The OpenAI-compatible SDK
       # is reused, so only these differ; OPENAI_* is a deprecated fallback.
       - GROQ_BASE_URL=${GROQ_BASE_URL:-https://api.groq.com/openai/v1}
-      - GROQ_MODEL=${GROQ_MODEL:-llama-3.1-8b-instant}
+      - GROQ_MODEL=${GROQ_MODEL:-openai/gpt-oss-20b}
       # The LLM classifier and embeddings are fail-open (src/core/llm.py,
       # src/core/embeddings.py), so empty keys keep dev boot working while
       # prod sets them via .env / the deployment config.
