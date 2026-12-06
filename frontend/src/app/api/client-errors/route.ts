@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { signedClientIpHeaders } from "@/lib/client-ip"
 import { isValidCorrelationId } from "@/lib/correlation"
 
 /**
@@ -43,6 +44,9 @@ export async function POST(request: NextRequest) {
 
     const headers: Record<string, string> = { "Content-Type": "application/json" }
     if (correlationId) headers["X-Correlation-ID"] = correlationId
+    // Same signed client-IP proof as /api/proxy: this bridge is reachable
+    // anonymously, so it must not fall back to a shared proxy bucket either.
+    Object.assign(headers, await signedClientIpHeaders(request))
 
     const res = await fetch(`${BACKEND}/api/v1/observability/client-errors`, {
       method: "POST",

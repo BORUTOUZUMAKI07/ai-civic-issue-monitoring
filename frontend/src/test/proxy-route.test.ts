@@ -23,6 +23,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { NextRequest } from "next/server"
+import { createHmac } from "node:crypto"
 
 const API = "/api/proxy"
 
@@ -112,6 +113,9 @@ function cookieReq(url: string, cookies: Record<string, string>, init: ReqInit =
 
 beforeEach(() => {
   vi.stubEnv("BACKEND_URL", "http://backend:8000")
+  // No signing unless a test opts in, so the outgoing header set is
+  // deterministic regardless of the developer's local .env.local.
+  vi.stubEnv("CLIENT_IP_HMAC_SECRET", "")
   fetchMock.mockReset()
   vi.stubGlobal("fetch", fetchMock)
 })
@@ -504,3 +508,81 @@ describe("proxy: client header relay", () => {
     expect(headers["X-Forwarded-For"]).toBeUndefined()
   })
 })
+
+function sign(secret: string, ip: string): string {
+  return createHmac("sha256", secret).update(ip).digest("hex")
+}
+
+describe("proxy: signed client IP forwarding", () => {
+  it("signs the platform-reported client IP for the backend", async () => {
+    vi.stubEnv("CLIENT_IP_HMAC_SECRET", "s3cret")
+    fetchMock.mockResolvedValue(jsonRes({}))
+    const { GET } = await loadHandlers()
+
+    await GET(
+      authedReq(`${API}/issues`, { headers: { "x-real-ip": "203.0.113.9" } }),
+      ctx("issues"),
+    )
+
+    const headers = fetchMock.mock.calls[0][1].headers as Record<string, string>
+    expect(headers["X-Client-IP"]).toBe("203.0.113.9")
+    expect(headers["X-Client-IP-Signature"]).toBe(sign("s3cret", "203.0.113.9"))
+  })
+
+  it("falls back to the first X-Forwarded-For entry", async () => {
+    vi.stubEnv("CLIENT_IP_HMAC_SECRET", "s3cret")
+    fetchMock.mockResolvedValue(jsonRes({}))
+    const { GET } = await loadHandlers()
+
+    await GET(
+      authedReq(`${API}/issues`, {
+        headers: { "x-forwarded-for": "203.0.113.9, 10.0.0.1" },
+      }),
+      ctx("issues"),
+    )
+
+    const headers = fetchMock.mock.calls[0][1].headers as Record<string, string>
+    expect(headers["X-Client-IP"]).toBe("203.0.113.9")
+    expect(headers["X-Client-IP-Signature"]).toBe(sign("s3cret", "203.0.113.9"))
+  })
+
+  it("never relays a caller-supplied client IP or signature", async () => {
+    // A forged X-Client-IP would otherwise let a caller rotate rate-limit
+    // buckets; the BFF derives the value itself and overwrites both headers.
+    vi.stubEnv("CLIENT_IP_HMAC_SECRET", "s3cret")
+    fetchMock.mockResolvedValue(jsonRes({}))
+    const { GET } = await loadHandlers()
+
+    await GET(
+      authedReq(`${API}/issues`, {
+        headers: {
+          "x-client-ip": "1.2.3.4",
+          "x-client-ip-signature": "deadbeef",
+          "x-real-ip": "203.0.113.9",
+        },
+      }),
+      ctx("issues"),
+    )
+
+    const headers = fetchMock.mock.calls[0][1].headers as Record<string, string>
+    expect(headers["X-Client-IP"]).toBe("203.0.113.9")
+    expect(headers["X-Client-IP-Signature"]).toBe(sign("s3cret", "203.0.113.9"))
+    expect(Object.values(headers)).not.toContain("1.2.3.4")
+    expect(Object.values(headers)).not.toContain("deadbeef")
+  })
+
+  it("adds nothing when no secret is configured", async () => {
+    fetchMock.mockResolvedValue(jsonRes({}))
+    const { GET } = await loadHandlers()
+
+    await GET(
+      authedReq(`${API}/issues`, { headers: { "x-real-ip": "203.0.113.9" } }),
+      ctx("issues"),
+    )
+
+    const headers = fetchMock.mock.calls[0][1].headers as Record<string, string>
+    expect(headers["X-Client-IP"]).toBeUndefined()
+    expect(headers["X-Client-IP-Signature"]).toBeUndefined()
+  })
+})
+

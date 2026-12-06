@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { signedClientIpHeaders } from "@/lib/client-ip"
+
 /**
  * Where the backend actually lives, as seen from *this server*.
  *
@@ -294,6 +296,12 @@ async function proxy(request: NextRequest, context: RouteContext) {
         headers[name.replace(/(^|-)([a-z])/g, (_, sep, ch) => sep + ch.toUpperCase())] = value
       }
     }
+
+    // Prove the real browser IP to the backend. The value is derived from the
+    // platform headers here and signed server-side; any client-supplied
+    // `X-Client-IP`/signature was already dropped with the rest of the
+    // arbitrary headers, so a caller cannot forge it.
+    Object.assign(headers, await signedClientIpHeaders(request))
 
     let body: ArrayBuffer | string | undefined
     if (request.method !== "GET" && request.method !== "HEAD") {

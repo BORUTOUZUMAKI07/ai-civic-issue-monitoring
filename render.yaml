@@ -71,6 +71,12 @@ services:
       - key: SECRET_KEY
         sync: false # fresh 32+ character JWT signing secret
 
+      # Shared with the Vercel BFF. The BFF signs the real browser IP with this
+      # secret; the backend trusts X-Client-IP only when the HMAC verifies.
+      # Paste the SAME generated value into Vercel's CLIENT_IP_HMAC_SECRET.
+      - key: CLIENT_IP_HMAC_SECRET
+        sync: false
+
       # Groq is the default LLM provider (free tier). Set the key in Render's
       # Environment tab; never commit it. Without a key the classifier falls
       # back to keywords and /health/telemetry.llm.configured reports false.

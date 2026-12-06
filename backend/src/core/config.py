@@ -420,6 +420,11 @@ class Settings(BaseSettings):
 
     # Trusted proxies for resolving client IP
     TRUSTED_PROXIES: list[str] = []
+    # Shared with the Next.js BFF. The BFF signs the real browser IP with this
+    # secret and the backend trusts X-Client-IP only when the HMAC verifies.
+    # Empty disables signed forwarding and preserves the peer/TRUSTED_PROXIES
+    # fallback (local development, tests).
+    CLIENT_IP_HMAC_SECRET: str = ""
 
 
 settings = Settings()

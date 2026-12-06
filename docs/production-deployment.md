@@ -70,6 +70,7 @@ Later changes: **Render Dashboard → civicpulse-api → Environment → Environ
 | `OTLP_AUTH_USER`, `OTLP_AUTH_PASSWORD` | The **same** generated Basic-auth pair entered on the collector |
 | `GROQ_API_KEY` | Groq API key (free tier). The classifier falls back to keywords when unset. |
 | `HF_TOKEN` | HuggingFace embeddings (retrieval/RAG); keyword retrieval when unset. |
+| `CLIENT_IP_HMAC_SECRET` | Random secret **shared with the Vercel BFF** (same value on both). Signs the real browser IP for anonymous rate limiting. |
 
 Already set in `render.yaml`, so do not re-enter unless you change them later:
 
@@ -208,11 +209,21 @@ Location: **Project → Settings → Environment Variables**.
 | :--- | :--- |
 | `BACKEND_URL` | `https://civicpulse-api-wknx.onrender.com` |
 | `NEXT_PUBLIC_API_URL` | `https://civicpulse-api-wknx.onrender.com` |
+| `CLIENT_IP_HMAC_SECRET` | The **same** random secret set on the Render backend. |
 
-Both are the public Render backend URL. Vercel cannot reach a private service
-name, and the browser needs the public URL for WebSockets.
+Both URLs are the public Render backend URL. Vercel cannot reach a private
+service name, and the browser needs the public URL for WebSockets.
 `NEXT_PUBLIC_API_URL` is baked into the client bundle at build time, so set it
 before building/deploying.
+
+`CLIENT_IP_HMAC_SECRET` makes anonymous rate limiting use the real browser IP
+instead of the shared Vercel/Render proxy address. The BFF derives the IP from
+Vercel's `X-Real-IP`/`X-Forwarded-For`, signs it with HMAC-SHA256, and sends
+`X-Client-IP` + `X-Client-IP-Signature`; the backend trusts the value only when
+the signature verifies and it parses as an IP. If either side leaves the secret
+empty, both safely fall back to the connection peer. To rotate it, update Vercel
+first, then Render — a mismatch simply disables trusted forwarding until both
+match.
 
 ### Prefect Cloud → Secret blocks
 

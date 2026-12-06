@@ -9,6 +9,9 @@ trusted-proxy chain.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
+
 from starlette.requests import Request
 
 from src.core.config import settings
@@ -111,6 +114,43 @@ def test_client_ip_ignores_forwarded_header_from_an_untrusted_peer(monkeypatch) 
     monkeypatch.setattr(settings, "TRUSTED_PROXIES", ["10.0.0.1"])
     request = _request("198.51.100.4", headers=[(b"x-forwarded-for", b"203.0.113.9")])
     assert _client_ip(request) == "198.51.100.4"
+
+
+def _signed(secret: str, ip: str) -> list[tuple[bytes, bytes]]:
+    signature = hmac.new(secret.encode(), ip.encode(), hashlib.sha256).hexdigest()
+    return [
+        (b"x-client-ip", ip.encode()),
+        (b"x-client-ip-signature", signature.encode()),
+    ]
+
+
+def test_signed_client_ip_is_trusted(monkeypatch) -> None:
+    # The BFF is the only holder of the secret, so a valid signature proves the
+    # value was derived from the real connection, not supplied by the caller.
+    monkeypatch.setattr(settings, "CLIENT_IP_HMAC_SECRET", "s3cret")
+    request = _request("10.0.0.1", headers=_signed("s3cret", "203.0.113.9"))
+    assert _client_ip(request) == "203.0.113.9"
+
+
+def test_forged_client_ip_is_ignored(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "CLIENT_IP_HMAC_SECRET", "s3cret")
+    request = _request("10.0.0.1", headers=_signed("wrong-secret", "203.0.113.9"))
+    assert _client_ip(request) == "10.0.0.1"
+
+
+def test_client_ip_signature_needs_a_configured_secret(monkeypatch) -> None:
+    # Without the shared secret nothing can be verified, so the forwarded value
+    # must never be trusted.
+    monkeypatch.setattr(settings, "CLIENT_IP_HMAC_SECRET", "")
+    request = _request("10.0.0.1", headers=_signed("", "203.0.113.9"))
+    assert _client_ip(request) == "10.0.0.1"
+
+
+def test_signed_client_ip_must_parse_as_an_address(monkeypatch) -> None:
+    # A correct signature over garbage still must not become a bucket key.
+    monkeypatch.setattr(settings, "CLIENT_IP_HMAC_SECRET", "s3cret")
+    request = _request("10.0.0.1", headers=_signed("s3cret", "not-an-ip"))
+    assert _client_ip(request) == "10.0.0.1"
 
 
 async def _run_dispatch(monkeypatch, *, user_id: str | None) -> list[str]:
