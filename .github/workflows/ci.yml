@@ -136,6 +136,10 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    env:
+      # evaluate_ml imports src.core.config, whose Settings requires SECRET_KEY.
+      # Same throwaway value the unit-test job uses; no real secret is needed.
+      SECRET_KEY: test-secret-key-for-ci-32-chars-long
     steps:
       - uses: actions/checkout@v5
       - uses: prefix-dev/setup-pixi@v0.8.8

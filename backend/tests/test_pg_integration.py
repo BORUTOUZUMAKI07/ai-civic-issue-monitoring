@@ -147,10 +147,10 @@ async def conn(pg_engine):
 
 
 async def test_alembic_reached_head(pg_engine) -> None:
-    """The full chain 001->012 applied; the head revision is 012 (user invariants)."""
+    """The full chain 001->013 applied; the head revision is 013 (prediction link)."""
     async with pg_engine.connect() as c:
         version = await c.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "012"
+    assert version == "013"
 
     async with pg_engine.connect() as c:
         tables = {
@@ -167,8 +167,9 @@ async def test_alembic_reached_head(pg_engine) -> None:
     } <= tables
 
     # Migration 012 is the database-level half of the "exactly one super admin"
-    # and "one account per OAuth identity" guarantees; a model-only change
-    # would leave this test silent, so assert the real catalog entries.
+    # and "one account per OAuth identity" guarantees; migration 013 adds the
+    # prediction link. A model-only change would leave this test silent, so
+    # assert the real catalog entries.
     async with pg_engine.connect() as c:
         indexes = {
             row[0]
@@ -176,7 +177,11 @@ async def test_alembic_reached_head(pg_engine) -> None:
                 text("SELECT indexname FROM pg_indexes WHERE schemaname = 'public'")
             )
         }
-    assert {"uq_users_single_super_admin", "uq_users_oauth_identity"} <= indexes
+    assert {
+        "uq_users_single_super_admin",
+        "uq_users_oauth_identity",
+        "ix_issues_prediction_id",
+    } <= indexes
 
 
 async def test_migrations_match_the_models(migrated_pg_url) -> None:
