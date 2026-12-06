@@ -134,6 +134,18 @@ class Settings(BaseSettings):
     AUTH_FORGOT_RATE_LIMIT_IP: int = 5
     AUTH_FORGOT_RATE_LIMIT_ACCOUNT: int = 3
 
+    # Per-route budgets layered *on top of* the global IP/user buckets. These
+    # protect the expensive paths (ML inference, uploads, exports) from a
+    # caller whose global budget would otherwise allow far more work than the
+    # backend can absorb. A capacity of 0 disables the category. Refills are
+    # tokens per second, so capacity/refill is the one-minute budget.
+    RATE_LIMIT_UPLOAD_CAPACITY: int = 12
+    RATE_LIMIT_UPLOAD_REFILL: float = 0.2  # 12/min
+    RATE_LIMIT_ML_CAPACITY: int = 20
+    RATE_LIMIT_ML_REFILL: float = 0.33  # ~20/min
+    RATE_LIMIT_EXPORT_CAPACITY: int = 5
+    RATE_LIMIT_EXPORT_REFILL: float = 0.0833  # ~5/min
+
     # --- JWT ---
     SECRET_KEY: str = ""
     ALGORITHM: str = "HS256"

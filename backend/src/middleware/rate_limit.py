@@ -1,9 +1,11 @@
+from dataclasses import dataclass
 from typing import cast
 
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, Response
 
+from src.core.client_ip import resolve_client_ip
 from src.core.config import settings
 from src.core.redis import RateLimitResult, consume_rate_limit
 
@@ -13,13 +15,80 @@ from src.core.redis import RateLimitResult, consume_rate_limit
 _UNTHROTTLED_PATHS = ("/health", "/health/live", "/health/ready", "/favicon.ico")
 
 
+@dataclass(frozen=True)
+class _RouteBudget:
+    """A tighter bucket for an expensive surface, on top of the global one."""
+
+    name: str
+    capacity: int
+    refill: float
+
+
+def _route_budget(path: str) -> _RouteBudget | None:
+    """Pick the per-route budget for ``path``, or ``None`` for normal traffic.
+
+    The global IP/user buckets are sized for ordinary reads. ML inference,
+    uploads and exports each cost orders of magnitude more per request, so a
+    caller that stays inside the global budget could still exhaust the box.
+    These categories are additive: the global bucket is always checked first.
+    """
+    if path.endswith("/issues/upload") or path.startswith("/api/v1/uploads/"):
+        budget = _RouteBudget(
+            "upload",
+            settings.RATE_LIMIT_UPLOAD_CAPACITY,
+            settings.RATE_LIMIT_UPLOAD_REFILL,
+        )
+    elif path.startswith("/api/v1/ml/"):
+        budget = _RouteBudget(
+            "ml",
+            settings.RATE_LIMIT_ML_CAPACITY,
+            settings.RATE_LIMIT_ML_REFILL,
+        )
+    elif path.endswith("/export.csv") or path.endswith("/account/export"):
+        budget = _RouteBudget(
+            "export",
+            settings.RATE_LIMIT_EXPORT_CAPACITY,
+            settings.RATE_LIMIT_EXPORT_REFILL,
+        )
+    else:
+        return None
+    # A non-positive capacity is the documented "disabled" switch.
+    return budget if budget.capacity > 0 else None
+
+
+def _client_ip(request: Request) -> str:
+    """Resolve the caller's IP through the trusted-proxy chain.
+
+    The middleware used to read ``request.client.host`` directly. Behind
+    Render's proxy that is the proxy's address, so every visitor collapsed into
+    one bucket (a self-inflicted DoS) while the auth path resolved the real IP
+    correctly. Both now share ``resolve_client_ip``.
+    """
+    return resolve_client_ip(request)
+
+
 def _rate_limit_headers(result: RateLimitResult) -> dict[str, str]:
-    """The RFC-style budget headers every throttled response carries."""
+    """The budget headers every throttled response carries.
+
+    Emits the IETF ``RateLimit-*`` trio and keeps the legacy ``X-RateLimit-*``
+    names for one release so existing clients do not break.
+    """
     return {
+        "RateLimit-Limit": str(result.limit),
+        "RateLimit-Remaining": str(result.remaining),
+        "RateLimit-Reset": str(result.reset_seconds),
         "X-RateLimit-Limit": str(result.limit),
         "X-RateLimit-Remaining": str(result.remaining),
         "X-RateLimit-Reset": str(result.reset_seconds),
     }
+
+
+def _tightest(results: list[RateLimitResult]) -> RateLimitResult:
+    """Return the bucket with the least headroom, for the response headers."""
+    return min(
+        results,
+        key=lambda result: (result.remaining / result.limit) if result.limit else 1.0,
+    )
 
 
 def _too_many_requests(result: RateLimitResult) -> JSONResponse:
@@ -34,8 +103,8 @@ def _too_many_requests(result: RateLimitResult) -> JSONResponse:
 
     The body matches the ``AppError`` handler's ``{detail, error_code}`` shape
     so clients parse it like any other error, and carries ``Retry-After`` plus
-    the ``X-RateLimit-*`` budget so an automated caller knows when to come back
-    and how much headroom it has, instead of hammering blindly.
+    the budget so an automated caller knows when to come back and how much
+    headroom it has, instead of hammering blindly.
     """
     headers = {
         "Retry-After": str(result.reset_seconds),
@@ -56,31 +125,50 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if request.url.path in _UNTHROTTLED_PATHS:
             return cast(Response, await call_next(request))
 
-        client_ip = request.client.host if request.client else "unknown"
-        ip_key = f"rl:ip:{client_ip}"
-        ip_result = await consume_rate_limit(ip_key, settings.RATE_LIMIT_IP_CAPACITY, settings.RATE_LIMIT_IP_REFILL)
+        client_ip = _client_ip(request)
+        ip_result = await consume_rate_limit(
+            f"rl:ip:{client_ip}",
+            settings.RATE_LIMIT_IP_CAPACITY,
+            settings.RATE_LIMIT_IP_REFILL,
+        )
         if not ip_result.allowed:
             return _too_many_requests(ip_result)
 
+        # The headers reflect the *tightest* bucket that applied: a per-route
+        # bucket when the path is expensive, the per-user bucket when the caller
+        # is identified, the per-IP bucket otherwise.
+        applied = [ip_result]
+
         user_id = _user_id_from_request(request)
 
-        # The headers reflect the *tightest* bucket that applied: the per-user
-        # bucket when the caller is identified, the per-IP bucket otherwise.
-        effective = ip_result
+        route = _route_budget(request.url.path)
+        if route is not None:
+            identity = f"user:{user_id}" if user_id else f"ip:{client_ip}"
+            route_result = await consume_rate_limit(
+                f"rl:route:{route.name}:{identity}",
+                route.capacity,
+                route.refill,
+            )
+            if not route_result.allowed:
+                return _too_many_requests(route_result)
+            applied.append(route_result)
+
         if user_id:
-            user_key = f"rl:user:{user_id}"
             user_result = await consume_rate_limit(
-                user_key, settings.RATE_LIMIT_USER_CAPACITY, settings.RATE_LIMIT_USER_REFILL
+                f"rl:user:{user_id}",
+                settings.RATE_LIMIT_USER_CAPACITY,
+                settings.RATE_LIMIT_USER_REFILL,
             )
             if not user_result.allowed:
                 return _too_many_requests(user_result)
-            effective = user_result
+            applied.append(user_result)
 
         try:
             request.state.user_id = int(user_id) if user_id else None
         except (ValueError, TypeError):
             request.state.user_id = None
 
+        effective = _tightest(applied)
         response = await call_next(request)
         for header, value in _rate_limit_headers(effective).items():
             response.headers[header] = value

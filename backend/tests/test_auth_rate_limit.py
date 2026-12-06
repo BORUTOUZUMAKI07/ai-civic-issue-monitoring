@@ -12,8 +12,8 @@ regressed:
   attempt on one account is still capped;
 * the account key is a hash, never the raw email;
 * an exhausted bucket raises ``RateLimitError`` (429);
-* a Redis outage fails **open** (the endpoint stays up), matching the global
-  middleware.
+* a Redis outage **degrades** to the in-process bucket instead of failing open,
+  so brute-force protection never switches off.
 """
 
 from __future__ import annotations
@@ -44,10 +44,14 @@ class _Recorder:
         self.keys: list[str] = []
         self.deny = deny or set()
         self.boom = boom
+        self.degrade: list[bool] = []
 
-    async def __call__(self, key: str, capacity: int, refill: float) -> RateLimitResult:
+    async def __call__(
+        self, key: str, capacity: int, refill: float, *, degrade: bool = False
+    ) -> RateLimitResult:
         if self.boom:
             raise RuntimeError("redis down")
+        self.degrade.append(degrade)
         self.keys.append(key)
         allowed = key not in self.deny
         return RateLimitResult(allowed=allowed, remaining=1, reset_seconds=60, limit=capacity)
@@ -119,10 +123,15 @@ async def test_no_account_means_ip_bucket_only(patched) -> None:
 
 
 @pytest.mark.asyncio
-async def test_redis_outage_fails_open(patched) -> None:
-    """A degraded limiter must not take the login endpoint down."""
-    patched(_Recorder(boom=True))
-    # No exception → the request would proceed.
+async def test_auth_limits_request_degrade_not_fail_open(patched) -> None:
+    """Credential endpoints must keep enforcing during a Redis outage.
+
+    ``consume_rate_limit(degrade=True)`` switches to the in-process bucket; the
+    policy bug this pins is the old early-return, which silently disabled
+    brute-force protection. Both buckets (IP and account) must ask for it.
+    """
+    rec = patched(_Recorder())
     await rl.enforce_auth_rate_limit(
         _request(), action="login", per_ip=10, per_account=5, account="user@example.com"
     )
+    assert rec.degrade == [True, True]

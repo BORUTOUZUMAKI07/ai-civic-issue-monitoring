@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import logging
 
 from fastapi import Request
 
@@ -9,8 +8,6 @@ from src.core.client_ip import resolve_client_ip
 from src.core.config import settings
 from src.core.redis import consume_rate_limit
 from src.shared.errors import RateLimitError
-
-logger = logging.getLogger(__name__)
 
 _AUTH_WINDOW_SECONDS = 60
 
@@ -41,11 +38,11 @@ async def enforce_auth_rate_limit(
     for index, key in enumerate(ips):
         capacity = per_ip if index == 0 else int(per_account or per_ip)
         refill = capacity / _AUTH_WINDOW_SECONDS
-        try:
-            result = await consume_rate_limit(key, capacity, refill)
-        except Exception as exc:
-            logger.warning("auth rate limit unavailable for action %s: %s", action, exc)
-            return
+        # Security-sensitive surface: degrade to the in-process bucket during a
+        # Redis outage instead of failing open. The previous handler returned
+        # early, which silently disabled brute-force protection at exactly the
+        # moment an attacker wants it off.
+        result = await consume_rate_limit(key, capacity, refill, degrade=True)
         if not result.allowed:
             raise RateLimitError("Too many authentication attempts. Please try again in a minute.")
 

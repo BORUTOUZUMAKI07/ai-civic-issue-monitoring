@@ -94,6 +94,22 @@ def fake_redis_session():
             yield fake
 
 
+@pytest.fixture(autouse=True)
+def reset_rate_limit_fallback() -> Generator[None, None, None]:
+    """Clear the process-local fallback bucket between tests.
+
+    The auth limiter degrades to an in-process bucket when its Lua script is
+    unavailable (as it is in this suite), and that state is module-global. Left
+    uncleared, one test's login attempts would count against the next test's
+    budget and make the suite order-dependent.
+    """
+    from src.core.redis import reset_in_process_rate_limit_state
+
+    reset_in_process_rate_limit_state()
+    yield
+    reset_in_process_rate_limit_state()
+
+
 class _EvalCapableRedis:
     """Add Lua-less emulation of the rotation script to the in-memory fake.
 
@@ -101,8 +117,8 @@ class _EvalCapableRedis:
     that by treating an EVAL error as a successful rotation; now that rotation
     fails closed, unit tests need a fake that actually models the script so they
     exercise the same control flow as production. The rate-limit script is left
-    unsupported on purpose so rate limiting keeps its documented fail-open
-    behaviour in unit tests.
+    unsupported on purpose so the Redis-outage paths are exercised: general
+    traffic fails open, while auth degrades to the in-process bucket.
     """
 
     def __init__(self, inner) -> None:

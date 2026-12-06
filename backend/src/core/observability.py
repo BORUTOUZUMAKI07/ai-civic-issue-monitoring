@@ -40,6 +40,8 @@ _otlp_trace_provider: Any = None
 _otlp_metrics_provider: Any = None
 _http_server_requests: Any = None
 _http_server_duration: Any = None
+_rate_limit_decisions: Any = None
+_rate_limit_duration: Any = None
 
 # Last startup handoff proof, exposed through /health/telemetry and queryable in
 # the structured log event emitted by verify_startup_telemetry(). The app is
@@ -295,6 +297,7 @@ def _wire_http_instruments() -> None:
     the sink sees one time series per route, not one per process.
     """
     global _http_server_requests, _http_server_duration
+    global _rate_limit_decisions, _rate_limit_duration
     from opentelemetry import metrics as metrics_api
 
     meter = metrics_api.get_meter("civicpulse.http", version=settings.VERSION)
@@ -307,6 +310,19 @@ def _wire_http_instruments() -> None:
         "http.server.request.duration",
         unit="s",
         description="Inbound HTTP request duration in seconds.",
+    )
+    # Rate-limit decisions and their latency are separate from the generic RED
+    # metrics: `source` is what makes a Redis outage or in-process fallback
+    # visible instead of silently changing protection.
+    _rate_limit_decisions = meter.create_counter(
+        "rate_limit.decisions",
+        unit="{decision}",
+        description="Rate-limit decisions, labelled by outcome and backing source.",
+    )
+    _rate_limit_duration = meter.create_histogram(
+        "rate_limit.duration",
+        unit="s",
+        description="Time spent making one rate-limit decision.",
     )
 
 
@@ -366,16 +382,45 @@ def record_http_request(method: str, route: str, status_code: int, duration_seco
     _http_server_duration.record(duration_seconds, attributes)
 
 
+def record_rate_limit_decision(allowed: bool, source: str) -> None:
+    """Record one limiter decision and where the budget came from.
+
+    ``source`` is ``redis`` (normal), ``in_process`` (security-sensitive path
+    degrading during a Redis outage) or ``fail_open`` (general path allowing
+    traffic during an outage). Alert on either non-``redis`` value: a limiter
+    that quietly stops limiting is worse than one that announces it.
+    """
+    if _rate_limit_decisions is None:
+        return
+    _rate_limit_decisions.add(
+        1,
+        {
+            "rate_limit.decision": "allowed" if allowed else "denied",
+            "rate_limit.source": source,
+        },
+    )
+
+
+def record_rate_limit_duration(seconds: float) -> None:
+    """Record how long one limiter decision took (no-op until metrics are wired)."""
+    if _rate_limit_duration is None:
+        return
+    _rate_limit_duration.record(seconds)
+
+
 def shutdown_otlp_metrics() -> None:
     """Flush/shutdown the OTLP metric provider.
 
     Idempotent and safe to call when nothing was ever wired.
     """
     global _otlp_metrics_provider, _http_server_requests, _http_server_duration
+    global _rate_limit_decisions, _rate_limit_duration
     provider = _otlp_metrics_provider
     _otlp_metrics_provider = None
     _http_server_requests = None
     _http_server_duration = None
+    _rate_limit_decisions = None
+    _rate_limit_duration = None
     if provider is None:
         return
     try:

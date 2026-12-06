@@ -1,16 +1,24 @@
-"""Unit tests for the rate-limit middleware's response shaping.
+"""Unit tests for the rate-limit middleware's response shaping and policy helpers.
 
 The bucket arithmetic lives in Redis and is exercised end-to-end elsewhere; what
-matters here is the contract clients actually observe — the ``X-RateLimit-*``
-budget headers and the ``Retry-After`` on a 429 — plus the guarantee that the
-health endpoints are exempt.
+matters here is the contract clients actually observe — the IETF
+``RateLimit-*`` headers (plus the legacy ``X-RateLimit-*`` aliases) and the
+``Retry-After`` on a 429 — plus the guarantee that health endpoints are exempt,
+expensive routes get a tighter bucket, and the client IP is resolved through the
+trusted-proxy chain.
 """
 from __future__ import annotations
 
+from starlette.requests import Request
+
+from src.core.config import settings
 from src.core.redis import RateLimitResult
 from src.middleware.rate_limit import (
     _UNTHROTTLED_PATHS,
+    _client_ip,
     _rate_limit_headers,
+    _route_budget,
+    _tightest,
     _too_many_requests,
 )
 
@@ -21,9 +29,26 @@ def _result(**overrides) -> RateLimitResult:
     return RateLimitResult(**base)
 
 
-def test_headers_report_the_budget() -> None:
+def _request(host: str = "203.0.113.7", headers: list[tuple[bytes, bytes]] | None = None) -> Request:
+    return Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/api/v1/issues",
+            "headers": headers or [],
+            "client": (host, 12345),
+        }
+    )
+
+
+def test_headers_report_the_budget_in_both_names() -> None:
     headers = _rate_limit_headers(_result())
     assert headers == {
+        # IETF draft names — the forward-compatible contract.
+        "RateLimit-Limit": "100",
+        "RateLimit-Remaining": "7",
+        "RateLimit-Reset": "42",
+        # Legacy aliases kept for one release.
         "X-RateLimit-Limit": "100",
         "X-RateLimit-Remaining": "7",
         "X-RateLimit-Reset": "42",
@@ -42,9 +67,47 @@ def test_too_many_requests_is_429_with_retry_after() -> None:
     response = _too_many_requests(_result(allowed=False, remaining=0, reset_seconds=17))
     assert response.status_code == 429
     assert response.headers["Retry-After"] == "17"
+    assert response.headers["RateLimit-Remaining"] == "0"
+    assert response.headers["RateLimit-Limit"] == "100"
+    # Legacy aliases survive the transition.
     assert response.headers["X-RateLimit-Remaining"] == "0"
-    assert response.headers["X-RateLimit-Limit"] == "100"
     # Body mirrors the app-wide error shape so clients parse it uniformly.
     import json
 
     assert json.loads(response.body)["error_code"] == "RATE_LIMITED"
+
+
+def test_expensive_routes_get_a_dedicated_bucket() -> None:
+    assert _route_budget("/api/v1/issues/upload").name == "upload"
+    assert _route_budget("/api/v1/uploads/presign").name == "upload"
+    assert _route_budget("/api/v1/ml/predict").name == "ml"
+    assert _route_budget("/api/v1/admin/audit/export.csv").name == "export"
+    assert _route_budget("/api/v1/auth/account/export").name == "export"
+
+
+def test_ordinary_routes_have_no_route_budget() -> None:
+    assert _route_budget("/api/v1/issues") is None
+    assert _route_budget("/api/v1/wards") is None
+
+
+def test_route_budget_can_be_disabled(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "RATE_LIMIT_UPLOAD_CAPACITY", 0)
+    assert _route_budget("/api/v1/issues/upload") is None
+
+
+def test_headers_reflect_the_tightest_bucket() -> None:
+    loose = _result(remaining=50, limit=100)  # 50% left
+    tight = _result(remaining=2, limit=10)  # 20% left
+    assert _tightest([loose, tight]) is tight
+
+
+def test_client_ip_uses_forwarded_header_from_a_trusted_proxy(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "TRUSTED_PROXIES", ["10.0.0.1"])
+    request = _request("10.0.0.1", headers=[(b"x-forwarded-for", b"203.0.113.9, 10.0.0.1")])
+    assert _client_ip(request) == "203.0.113.9"
+
+
+def test_client_ip_ignores_forwarded_header_from_an_untrusted_peer(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "TRUSTED_PROXIES", ["10.0.0.1"])
+    request = _request("198.51.100.4", headers=[(b"x-forwarded-for", b"203.0.113.9")])
+    assert _client_ip(request) == "198.51.100.4"
