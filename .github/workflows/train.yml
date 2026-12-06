@@ -98,6 +98,16 @@ jobs:
         run: |
           set -euo pipefail
 
+          # The ONNX export is what the container actually serves (Dockerfile
+          # COPY models/model.onnx). train.py exports it non-fatally, so a
+          # silently failed export would otherwise publish a git tree whose
+          # model is stale forever. If training produced weights but no ONNX,
+          # fail loudly instead of shipping the previous model.
+          if [ -e models/model.pth ] && [ ! -e models/model.onnx ]; then
+            echo "::error::Training produced model.pth but no models/model.onnx; refusing to publish a stale served model."
+            exit 1
+          fi
+
           # Collect only the artifacts this run actually produced. Search-only
           # runs (final_epochs <= 0) return before model.pth is written, and
           # failing `dvc add` on a missing file is not an error worth killing
@@ -131,6 +141,20 @@ jobs:
           # why the old `git add ... metrics/` errored out. Stage the pointers
           # and the .gitignore entries dvc writes instead.
           git add '*.dvc' .gitignore
+
+          # ONNX is deliberately a GIT artifact, not DVC: Render/Docker builds
+          # COPY models/model.onnx straight from the checkout. Force-add past
+          # .gitignore so a retrain actually ships the model the API serves; the
+          # stale model.onnx.dvc pointer (if an older flow left one) would claim
+          # a different source of truth, so drop it.
+          if [ -e models/model.onnx ]; then
+            if [ -e models/model.onnx.dvc ]; then
+              git rm -f models/model.onnx.dvc >/dev/null 2>&1 || rm -f models/model.onnx.dvc
+            fi
+            git add -f models/model.onnx
+          else
+            echo "::notice::No models/model.onnx produced by this run (search-only); leaving the tracked model unchanged."
+          fi
 
           if git diff --cached --quiet; then
             echo "No DVC-tracked changes to commit."

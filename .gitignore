@@ -69,7 +69,8 @@ Thumbs.db
 # --- DVC ---
 /data/raw
 /models/model.pth
-/models/model.onnx
+# models/model.onnx is intentionally git-tracked (not DVC): Docker/Render builds
+# COPY it straight from the checkout, so the served model ships with the code.
 /models/adapter
 /metrics
 /optuna_data
