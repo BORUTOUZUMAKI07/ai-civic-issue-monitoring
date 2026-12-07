@@ -144,9 +144,7 @@ export function InstallAppButton({
         title={label}
       >
         <Download className="h-4 w-4" aria-hidden />
-        {showLabel && (
-          <span className="ml-1.5 hidden sm:inline">{label}</span>
-        )}
+        {showLabel && <span className="ml-1.5">{label}</span>}
       </Button>
 
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
