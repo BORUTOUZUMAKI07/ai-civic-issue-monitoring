@@ -103,7 +103,6 @@ const steps = [
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-background">
-      {/* Nav */}
       <nav className="sticky top-0 z-50 border-b border-border/60 bg-background/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
           <Link href="/" className="flex items-center gap-2.5">
@@ -138,7 +137,6 @@ export default function LandingPage() {
         </div>
       </nav>
 
-      {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="absolute inset-0">
           <div className="absolute inset-0 bg-gradient-to-b from-primary/[0.07] via-transparent to-background" />
@@ -196,7 +194,6 @@ export default function LandingPage() {
             </motion.div>
           </div>
 
-          {/* Platform visual */}
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
@@ -225,7 +222,6 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Floating badge */}
             <div className="absolute -right-3 -top-4 animate-float rounded-xl border border-border/70 bg-card px-3.5 py-2.5 shadow-lift sm:-right-6">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white">
@@ -241,7 +237,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Marquee */}
       <section className="border-y border-border/60 bg-card/50 py-5">
         <div className="mask-fade-x overflow-hidden">
           <div className="flex w-max animate-marquee items-center gap-12 pr-12">
@@ -258,7 +253,6 @@ export default function LandingPage() {
       {/* Live platform stats (real data, hidden when empty) */}
       <LiveStats />
 
-      {/* Features */}
       <section id="features" className="mx-auto max-w-6xl px-6 py-20 md:py-24">
         <ScrollReveal className="mx-auto mb-14 max-w-2xl text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-300">
@@ -297,7 +291,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Capabilities */}
       <section className="border-y border-border/60 bg-card/50">
         <div className="mx-auto max-w-6xl px-6 py-14">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-300 text-center mb-8">
@@ -314,7 +307,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* How it works */}
       <section id="how" className="mx-auto max-w-6xl px-6 py-20 md:py-24">
         <ScrollReveal className="mx-auto mb-14 max-w-2xl text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-300">
@@ -345,7 +337,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* CTA */}
       <section className="mx-auto max-w-6xl px-6 pb-24">
         <div className="relative overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-br from-emerald-600 via-emerald-500 to-teal-600 px-6 py-14 text-center text-white md:px-12 md:py-16">
           <div aria-hidden className="absolute inset-0 bg-grid-white opacity-40" />
@@ -384,7 +375,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Footer */}
       <footer className="border-t border-border/60">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 py-8 sm:flex-row">
           <div className="flex items-center gap-2.5">

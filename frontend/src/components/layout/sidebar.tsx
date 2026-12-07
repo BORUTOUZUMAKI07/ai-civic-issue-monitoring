@@ -66,7 +66,6 @@ export function Sidebar({ open, onClose }: SidebarProps = {}) {
 
   return (
     <>
-      {/* Mobile overlay */}
       {isOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
@@ -80,7 +79,6 @@ export function Sidebar({ open, onClose }: SidebarProps = {}) {
           isOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        {/* Brand */}
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-border/70 px-5">
           <Link href="/dashboard" className="flex items-center gap-2.5" onClick={close}>
             <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-emerald-600 text-white shadow-glow-primary">
@@ -105,7 +103,6 @@ export function Sidebar({ open, onClose }: SidebarProps = {}) {
           </button>
         </div>
 
-        {/* Nav */}
         <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-5">
           {navSections.map((section) => (
             <div key={section.label}>
@@ -150,7 +147,6 @@ export function Sidebar({ open, onClose }: SidebarProps = {}) {
           ))}
         </nav>
 
-        {/* Footer */}
         <div className="border-t border-border/70 p-3">
           <div className="flex items-center gap-3 rounded-xl px-2.5 py-2.5">
             <Avatar size="sm">

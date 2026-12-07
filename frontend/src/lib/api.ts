@@ -358,7 +358,6 @@ export const auth = {
       body: JSON.stringify({ code }),
     }),
 
-  // 2FA
   twofaVerify: (challenge: string, code: string) =>
     apiFetch<{ detail: string }>("/auth/2fa/verify", {
       method: "POST",
@@ -379,7 +378,6 @@ export const auth = {
       body: JSON.stringify({ code }),
     }),
 
-  // Sessions
   sessions: () => apiFetch<{ id: string; active: boolean }[]>("/auth/sessions"),
   revokeSession: (sessionId: string) =>
     apiFetch<{ detail: string }>("/auth/sessions/revoke", {

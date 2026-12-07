@@ -139,7 +139,6 @@ function LoginForm() {
           </div>
         )}
         {challenge ? (
-          /* ---- 2FA code entry ---- */
           <form onSubmit={onVerifyTotp} className="space-y-4">
             <div className="flex items-center gap-3 rounded-lg border bg-muted/50 px-4 py-3">
               <ShieldCheck className="h-5 w-5 text-primary" />
@@ -184,7 +183,6 @@ function LoginForm() {
             </button>
           </form>
         ) : (
-          /* ---- normal login ---- */
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" aria-busy={isExchanging}>
             {errors.root && (
               <div className="rounded-lg border border-destructive/25 bg-destructive/10 px-4 py-3">

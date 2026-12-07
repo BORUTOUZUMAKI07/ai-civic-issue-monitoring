@@ -203,7 +203,6 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Hero band */}
       <SpotlightCard className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-950 px-6 py-8 text-white shadow-lift ring-1 ring-inset ring-white/10 sm:px-8">
         <div aria-hidden className="absolute inset-0 bg-grid-white opacity-50" />
         <div
@@ -252,7 +251,6 @@ export default function DashboardPage() {
         </div>
       </SpotlightCard>
 
-      {/* KPI cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           label="Total Reports"
@@ -299,7 +297,6 @@ export default function DashboardPage() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Status donut */}
           <Card className="lg:col-span-5">
             <CardHeader>
               <CardTitle className="text-base">Issue Status</CardTitle>
@@ -357,7 +354,6 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Category bar */}
           <Card className="lg:col-span-7">
             <CardHeader>
               <CardTitle className="text-base">Issues by Category</CardTitle>
@@ -399,7 +395,6 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Top wards */}
           <Card className="lg:col-span-5">
             <CardHeader>
               <CardTitle className="text-base">Top Wards</CardTitle>
@@ -433,7 +428,6 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Recent issues */}
           <Card className="lg:col-span-7">
             <CardHeader className="flex-row items-center justify-between space-y-0">
               <CardTitle className="text-base">Recent Issues</CardTitle>
@@ -503,7 +497,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* System health strip */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-border/80 bg-card px-5 py-3 text-xs text-muted-foreground shadow-sm">
         <span className="inline-flex items-center gap-2">
           <span className="relative flex h-2 w-2">

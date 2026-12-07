@@ -414,7 +414,6 @@ export default function IssuesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Toolbar */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <div>
@@ -471,7 +470,6 @@ export default function IssuesPage() {
         </div>
       </div>
 
-      {/* Filters */}
       <div className="flex flex-wrap items-center gap-3">
         <Select
           value={filterStatus}
@@ -559,7 +557,6 @@ export default function IssuesPage() {
         </Button>
       </div>
 
-      {/* List */}
       <Card>
         {isError ? (
           <QueryError
@@ -632,7 +629,6 @@ export default function IssuesPage() {
         )}
       </Card>
 
-      {/* Report dialog */}
       <Dialog open={showUploadModal} onOpenChange={(o) => !o && resetModal()}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>

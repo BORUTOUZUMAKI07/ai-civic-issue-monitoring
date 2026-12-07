@@ -15,7 +15,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <Header onOpenSidebar={() => setSidebarOpen(true)} />
         <main className="relative flex-1 overflow-y-auto">
-          {/* Decorative ambient glows */}
           <div
             aria-hidden
             className="pointer-events-none absolute inset-x-0 top-0 h-72 overflow-hidden"

@@ -111,7 +111,6 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      {/* Profile header */}
       <Card>
         <CardContent className="flex flex-col items-center gap-4 p-6 sm:flex-row sm:items-center">
           <Avatar size="xl">
@@ -270,10 +269,6 @@ export default function SettingsPage() {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Change password                                                    */
-/* ------------------------------------------------------------------ */
-
 function ChangePasswordDialog({
   open,
   onOpenChange,
@@ -355,10 +350,6 @@ function ChangePasswordDialog({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  2FA Section                                                        */
-/* ------------------------------------------------------------------ */
-
 type TwoFactorState =
   | { step: "idle" }
   | { step: "setup"; secret: string; provisioningUri: string }
@@ -437,9 +428,6 @@ function TwoFactorSection() {
     toast.success("Recovery codes copied to clipboard");
   }
 
-  // -- Render --
-
-  // Done state: show recovery codes once
   if (state.step === "done") {
     return (
       <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 space-y-3 dark:border-emerald-400/30 dark:bg-emerald-400/10">
@@ -465,7 +453,6 @@ function TwoFactorSection() {
     );
   }
 
-  // Setup flow: scan QR / enter code
   if (state.step === "setup") {
     return (
       <div className="rounded-lg border border-primary/25 bg-primary/5 p-4 space-y-3">
@@ -521,7 +508,6 @@ function TwoFactorSection() {
     );
   }
 
-  // Disable confirmation
   if (state.step === "disable-confirm") {
     return (
       <div className="rounded-lg border border-destructive/25 bg-destructive/5 p-4 space-y-3">
@@ -558,7 +544,6 @@ function TwoFactorSection() {
     );
   }
 
-  // Idle: show toggle
   return (
     <ToggleRow
       icon={ShieldCheck}

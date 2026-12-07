@@ -169,7 +169,6 @@ export default function IssueDetailPage({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" onClick={() => router.back()} aria-label="Go back">
           <ArrowLeft className="h-5 w-5" />
@@ -190,7 +189,6 @@ export default function IssueDetailPage({ params }: { params: Promise<{ id: stri
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Main column */}
         <div className="space-y-6 lg:col-span-2">
           {imageUrl ? (
             <div className="overflow-hidden rounded-xl border">
@@ -335,7 +333,6 @@ export default function IssueDetailPage({ params }: { params: Promise<{ id: stri
           )}
         </div>
 
-        {/* Sidebar */}
         <div className="space-y-4">
           {isAdmin && engineers && engineers.length > 0 && (
             <Card>

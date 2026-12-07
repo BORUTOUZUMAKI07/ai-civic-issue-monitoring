@@ -59,7 +59,6 @@ function ReviewRow({
     <div className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-muted/40 sm:flex-row sm:items-start sm:gap-4 sm:px-5">
       {/* Thumbnail + info stay together; actions wrap below on narrow screens. */}
       <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
-        {/* Thumbnail */}
         <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border bg-muted">
           <Image
             src={mediaUrl(issue.image_url)}
@@ -71,7 +70,6 @@ function ReviewRow({
           />
         </div>
 
-        {/* Info */}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{humanize(issue.issue_type)}</span>
@@ -105,7 +103,6 @@ function ReviewRow({
         </div>
       </div>
 
-      {/* Actions */}
       <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
         <Select
           onValueChange={onChangeType}
@@ -275,7 +272,6 @@ export default function ReviewQueuePage() {
         </Button>
       </div>
 
-      {/* Filters + sort */}
       <div className="flex flex-wrap items-center gap-3">
         <Select value={typeFilter} onValueChange={(v) => { setTypeFilter(v); setPage(1); }}>
           <SelectTrigger className="w-[180px]" aria-label="Type filter">
@@ -415,7 +411,6 @@ export default function ReviewQueuePage() {
         )}
       </Card>
 
-      {/* Reject confirmation */}
       <Dialog
         open={rejectConfirm !== null}
         onOpenChange={(o) => !o && setRejectConfirm(null)}

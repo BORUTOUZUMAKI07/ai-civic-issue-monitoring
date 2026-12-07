@@ -173,7 +173,6 @@ export default function EngineersPage() {
 
   return (
     <div className="space-y-6">
-      {/* Summary */}
       <div className="flex items-center justify-between">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 flex-1">
           {summary.map(({ label, value, icon: Icon, chip }) => (
@@ -198,7 +197,6 @@ export default function EngineersPage() {
         )}
       </div>
 
-      {/* Toolbar: search, filters, sort */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 sm:w-64 sm:flex-none">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -248,7 +246,6 @@ export default function EngineersPage() {
         />
       </div>
 
-      {/* Cards */}
       {isError ? (
         <QueryError error={error} onRetry={() => refetch()} title="Could not load engineers" />
       ) : isLoading ? (
@@ -371,7 +368,6 @@ export default function EngineersPage() {
         </>
       )}
 
-      {/* Add Engineer Dialog */}
       <AddEngineerDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}

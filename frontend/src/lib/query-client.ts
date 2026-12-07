@@ -3,16 +3,11 @@ import { QueryClient } from "@tanstack/react-query";
 /**
  * The app's single QueryClient.
  *
- * It lives here rather than inside `Providers`' `useState` so that code outside
- * the React tree can reach it (the `useLogoutMutation` in `queries/index.ts`
- * calls `queryClient.clear()` before the session goes away). Logging out has to
- * drop every cached query: `me`, issue lists, dashboard stats and the
- * admin/user tables are all keyed by nothing but their query key, so leaving
- * them cached hands the next account that signs in on this browser a render of
- * the previous user's data.
- *
- * A module-level singleton is also stable across remounts of `Providers`, which
- * is what `useState` was there to guarantee.
+ * It lives outside `Providers` so non-React code (the logout mutation in
+ * `queries/index.ts`) can call `queryClient.clear()`. That clear matters: cached
+ * `me`, issue, and admin queries are keyed only by query key, so leaving them
+ * would render the previous account's data to the next user on this browser.
+ * A module-level singleton also stays stable across `Providers` remounts.
  */
 export const queryClient = new QueryClient({
   defaultOptions: {

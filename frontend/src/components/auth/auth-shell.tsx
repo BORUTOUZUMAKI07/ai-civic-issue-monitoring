@@ -35,7 +35,6 @@ export function AuthShell({
 }) {
   return (
     <div className="flex min-h-screen bg-background">
-      {/* Showcase panel */}
       <div className="relative hidden w-1/2 overflow-hidden border-r border-white/5 lg:flex lg:flex-col lg:justify-between">
         <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-950" />
         <div aria-hidden className="absolute inset-0 bg-grid-white opacity-60" />
@@ -110,7 +109,6 @@ export function AuthShell({
         </div>
       </div>
 
-      {/* Form panel */}
       <div className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-10 sm:px-6">
         <div
           aria-hidden

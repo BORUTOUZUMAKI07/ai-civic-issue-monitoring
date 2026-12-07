@@ -59,7 +59,6 @@ function UserRow({
 
   return (
     <div className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-muted/40">
-      {/* Avatar */}
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 text-sm font-semibold text-white">
         {user.full_name
           .split(" ")
@@ -69,7 +68,6 @@ function UserRow({
           .toUpperCase()}
       </div>
 
-      {/* Info */}
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{user.full_name}</span>
@@ -93,7 +91,6 @@ function UserRow({
         </div>
       </div>
 
-      {/* Role change */}
       {canChangeRole && (
         <div className="shrink-0">
           <Select
@@ -192,7 +189,6 @@ export default function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header + summary */}
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
           {total} registered {total === 1 ? "user" : "users"}
@@ -202,7 +198,6 @@ export default function AdminUsersPage() {
         </Button>
       </div>
 
-      {/* Stats */}
       <div className="grid gap-4 sm:grid-cols-4">
         {(["admin", "engineer", "field_worker", "viewer"] as const).map((r) => {
           const count = allItems.filter((u) => u.role === r).length;
@@ -226,7 +221,6 @@ export default function AdminUsersPage() {
         })}
       </div>
 
-      {/* Filters */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 max-w-xs">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -271,7 +265,6 @@ export default function AdminUsersPage() {
         />
       </div>
 
-      {/* Table */}
       <Card>
         {isError ? (
           <QueryError
