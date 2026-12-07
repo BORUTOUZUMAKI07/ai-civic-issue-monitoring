@@ -166,7 +166,7 @@ def validate_dataset_classes(classes: list[str], split: str) -> None:
     if classes != CLASS_NAMES:
         raise ValueError(
             f"{split} split classes {classes} do not match "
-            f"configs/class_names.json {CLASS_NAMES}; update the dataset or the "
+            f"configs/class_names.json {CLASS_NAMES}; change the dataset or the "
             "config before training."
         )
 
