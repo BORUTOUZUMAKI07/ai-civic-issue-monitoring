@@ -31,7 +31,7 @@ from connections import get_mongo_uri
 
 MONGO_DB = "civicpulse_analytics"
 
-# ── Thresholds ──────────────────────────────────────────────────────────
+# Thresholds
 CONF_MEAN_DRIFT_WARN = 0.15      # 15 % relative drift → medium
 CONF_MEAN_DRIFT_HIGH = 0.30      # 30 % → high
 CONF_STD_DRIFT_WARN = 0.25
@@ -44,7 +44,7 @@ ENTROPY_DRIFT_HIGH = 0.30        # relative entropy change high
 MIN_SAMPLES = 10
 
 
-# ── Baseline helpers ────────────────────────────────────────────────────
+# Baseline helpers
 
 def _js_divergence(p: dict[str, float], q: dict[str, float]) -> float:
     """Jensen-Shannon divergence between two discrete distributions."""
@@ -149,7 +149,7 @@ def _current_model(db) -> str | None:
     return (latest or {}).get("model")
 
 
-# ── Data fetching ───────────────────────────────────────────────────────
+# Data fetching
 
 @task
 def fetch_recent_predictions(uri: str, days: int = 7) -> list[dict]:
@@ -165,7 +165,7 @@ def fetch_recent_predictions(uri: str, days: int = 7) -> list[dict]:
         )
 
 
-# ── Core detection ──────────────────────────────────────────────────────
+# Core detection
 
 @task
 def detect_drift(uri: str, predictions: list[dict], baselines: dict) -> dict | None:
@@ -184,7 +184,7 @@ def detect_drift(uri: str, predictions: list[dict], baselines: dict) -> dict | N
         logger.info("Not enough data for drift detection (%d samples)", len(confidences))
         return None
 
-    # ── 1. Confidence score drift ───────────────────────────────────
+    # 1. Confidence score drift
     mean_conf = statistics.mean(confidences)
     std_conf = statistics.pstdev(confidences)
     base_mean = baselines["mean_confidence"]
@@ -193,20 +193,20 @@ def detect_drift(uri: str, predictions: list[dict], baselines: dict) -> dict | N
     mean_drift = abs(mean_conf - base_mean) / base_mean if base_mean else 0
     std_drift = abs(std_conf - base_std) / base_std if base_std else 0
 
-    # ── 2. Class distribution drift (Jensen-Shannon divergence) ─────
+    # 2. Class distribution drift (Jensen-Shannon divergence)
     total = len(labels) if labels else 1
     current_dist = {k: v / total for k, v in Counter(labels).items()}
     base_dist = baselines.get("class_distribution", {})
     js_class = _js_divergence(current_dist, base_dist) if base_dist else 0
 
-    # ── 3. Prediction entropy drift ─────────────────────────────────
+    # 3. Prediction entropy drift
     current_entropy = _entropy(current_dist) if current_dist else 0
     base_entropy = baselines.get("entropy", 0)
     entropy_drift = (
         abs(current_entropy - base_entropy) / base_entropy if base_entropy else 0
     )
 
-    # ── Aggregate severity ──────────────────────────────────────────
+    # Aggregate severity
     scores = [mean_drift, std_drift, js_class / CLASS_JS_WARN, entropy_drift / ENTROPY_DRIFT_WARN]
     max_norm = max(scores)
 
@@ -219,7 +219,7 @@ def detect_drift(uri: str, predictions: list[dict], baselines: dict) -> dict | N
 
     drift_detected = severity in ("medium", "high")
 
-    # ── 4. Ground-truth accuracy (admin-reviewed predictions) ───────
+    # 4. Ground-truth accuracy (admin-reviewed predictions)
     # Only predictions an admin reviewed carry actual_label, so this is a
     # sampled (not population) accuracy. It is the one metric that says whether
     # the served model is still *right*, not merely still confident.
@@ -271,7 +271,7 @@ def detect_drift(uri: str, predictions: list[dict], baselines: dict) -> dict | N
     return report
 
 
-# ── Alerting ────────────────────────────────────────────────────────────
+# Alerting
 
 @task
 def send_alerts(report: dict) -> None:
@@ -300,7 +300,7 @@ def send_alerts(report: dict) -> None:
         )
     body = "\n".join(body_lines)
 
-    # ── Slack ───────────────────────────────────────────────────────
+    # Slack
     slack_url = os.getenv("SLACK_WEBHOOK_URL", "")
     if slack_url:
         try:
@@ -313,7 +313,7 @@ def send_alerts(report: dict) -> None:
         except Exception as exc:
             logger.warning("Slack alert failed: %s", exc)
 
-    # ── Email (Gmail API over HTTPS) ────────────────────────────────
+    # Email (Gmail API over HTTPS)
     # Prefect Cloud is not on Render Free, but SMTP is removed everywhere so
     # there is only one mail path to configure and audit.
     client_id = os.getenv("GOOGLE_CLIENT_ID", "")
@@ -359,7 +359,7 @@ def send_alerts(report: dict) -> None:
             logger.warning("Email alert failed")
 
 
-# ── Auto-retrain trigger ────────────────────────────────────────────────
+# Auto-retrain trigger
 
 @task
 def maybe_trigger_retrain(report: dict) -> None:
@@ -387,7 +387,7 @@ def maybe_trigger_retrain(report: dict) -> None:
     logger.warning("Emitted civicpulse.drift.high — retrain automation should pick this up")
 
 
-# ── Flow ────────────────────────────────────────────────────────────────
+# Flow
 
 @flow(
     name="drift-detection",

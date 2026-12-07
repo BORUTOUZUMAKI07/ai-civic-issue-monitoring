@@ -194,7 +194,7 @@ def ensure_automations(deployment_ids: dict[str, str]) -> None:
         return
 
     with get_client(sync_client=True) as client:
-        # ── Automation 1: retrain.triggered → mode=check ────────────
+        # Automation 1: retrain.triggered → mode=check
         try:
             existing = client.read_automations_by_name(
                 "retrain-triggers-check-training"
@@ -225,7 +225,7 @@ def ensure_automations(deployment_ids: dict[str, str]) -> None:
             )
             print("Created automation 'retrain-triggers-check-training'")
 
-        # ── Automation 2: drift.high → mode=trigger ─────────────────
+        # Automation 2: drift.high → mode=trigger
         try:
             existing = client.read_automations_by_name("drift-high-triggers-retrain")
             if existing:

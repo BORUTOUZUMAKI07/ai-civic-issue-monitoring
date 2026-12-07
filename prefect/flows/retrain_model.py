@@ -44,7 +44,7 @@ MONGO_DB = "civicpulse_analytics"
 STATE_COLLECTION = "retrain_state"
 
 
-# ---------- Shared helpers ----------
+# Shared helpers
 
 def dispatch_retrain(token: str, trigger_time_ms: int, repository: str | None = None) -> dict:
     """Start the GitHub Actions training workflow through repository_dispatch.
@@ -72,7 +72,7 @@ def dispatch_retrain(token: str, trigger_time_ms: int, repository: str | None = 
     return {"status_code": response.status_code, "repository": repo}
 
 
-# ---------- Trigger flow (weekly, scheduled) ----------
+# Trigger flow (weekly, scheduled)
 
 @task
 def check_drift_status(uri: str) -> dict | None:
@@ -189,7 +189,7 @@ def run_trigger() -> dict:
     return {"retrained": False}
 
 
-# ---------- Registration gate (pure, unit-tested) ----------
+# Registration gate (pure, unit-tested)
 
 
 def _accuracy(value: object) -> float | None:
@@ -229,7 +229,7 @@ def _fmt_acc(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.4f}"
 
 
-# ---------- Check logic (event-driven, self-rescheduling) ----------
+# Check logic (event-driven, self-rescheduling)
 
 @task(timeout_seconds=300)
 def poll_training_status(token: str, trigger_time_ms: int) -> dict:
@@ -468,7 +468,7 @@ def run_check(
         clear_retrain_state(uri)
         return poll_result
 
-    # Not finished yet → re-schedule a check run in 5 minutes
+    # Not finished yet — re-schedule a check run in 5 minutes
     from datetime import timedelta
     from prefect.deployments import run_deployment
 
