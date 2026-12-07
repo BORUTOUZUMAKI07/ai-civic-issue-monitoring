@@ -131,6 +131,7 @@ export function InstallAppButton({
   if (!promptEvent && !ios) return null
 
   const label = promptEvent ? "Install app" : "Add to Home Screen"
+  const displayLabel = promptEvent ? "Install" : "Install"
 
   return (
     <>
@@ -144,7 +145,7 @@ export function InstallAppButton({
         title={label}
       >
         <Download className="h-4 w-4" aria-hidden />
-        {showLabel && <span className="ml-1.5">{label}</span>}
+        {showLabel && <span className="ml-1.5">{displayLabel}</span>}
       </Button>
 
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
