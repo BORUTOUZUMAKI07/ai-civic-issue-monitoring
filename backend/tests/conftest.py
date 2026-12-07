@@ -33,10 +33,8 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
-# ─────────────────────────────────────────────────────────────────────────────
 # 1. Override ALL environment variables BEFORE any src.* imports
 #    This must happen at module-import time so pydantic Settings picks them up.
-# ─────────────────────────────────────────────────────────────────────────────
 os.environ.update({
     "SECRET_KEY": "test-secret-key-for-pytest-32-chars-long",
     "DATABASE_URL": "sqlite+aiosqlite:///:memory:",
@@ -60,16 +58,14 @@ os.environ.update({
     "AB_TEST_ENABLED": "false",
 })
 
-# ── SQLite dialect shims (replace PG-specific types with SQLite equivalents) ──
+# SQLite dialect shims (replace PG-specific types with SQLite equivalents)
 from sqlalchemy.dialects.postgresql import JSONB, UUID  # noqa: E402
 from sqlalchemy.dialects.sqlite.base import SQLiteTypeCompiler  # noqa: E402
 
 SQLiteTypeCompiler.visit_JSONB = lambda self, type_, **kw: "JSON"
 SQLiteTypeCompiler.visit_UUID = lambda self, type_, **kw: "VARCHAR(36)"
 
-# ─────────────────────────────────────────────────────────────────────────────
 # 2. Event loop (single session-scoped loop)
-# ─────────────────────────────────────────────────────────────────────────────
 
 @pytest.fixture(scope="session")
 def event_loop() -> Generator[asyncio.AbstractEventLoop, None, None]:
@@ -78,9 +74,7 @@ def event_loop() -> Generator[asyncio.AbstractEventLoop, None, None]:
     loop.close()
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 3. LAYER 1: fakeredis — replaces Redis/Upstash entirely in RAM
-# ─────────────────────────────────────────────────────────────────────────────
+# 3. LAYER 1: fakeredis replaces Redis/Upstash entirely in RAM
 
 @pytest.fixture(scope="session", autouse=True)
 def fake_redis_session():
@@ -89,7 +83,7 @@ def fake_redis_session():
         import fakeredis.aioredis as fakeredis_async
         fake = fakeredis_async.FakeRedis()
     except ImportError:
-        # fakeredis not installed → use a simple async no-op dict-based stub
+        # fakeredis not installed, so use a simple async no-op dict-based stub
         fake = _FallbackFakeRedis()
 
     # Patch the redis_client object that all src.core.redis functions call.
@@ -172,9 +166,7 @@ class _FallbackFakeRedis:
     async def eval(self, script, numkeys, *args): return 1  # always allow
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 4. LAYER 1: mongomock — replaces AsyncIOMotorClient entirely in RAM
-# ─────────────────────────────────────────────────────────────────────────────
+# 4. LAYER 1: mongomock replaces AsyncIOMotorClient entirely in RAM
 
 @pytest.fixture(scope="session", autouse=True)
 def fake_mongo_session():
@@ -188,7 +180,7 @@ def fake_mongo_session():
         from mongomock_motor import AsyncMongoMockClient
         mock_client = AsyncMongoMockClient()
     except ImportError:
-        # mongomock-motor not installed → the conftest still works, MongoDB
+        # mongomock-motor not installed; the conftest still works, MongoDB
         # operations will just silently no-op via the mongodb_initialized=False flag
         mock_client = None
 
@@ -202,9 +194,7 @@ def fake_mongo_session():
             yield None
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # 5. LAYER 1: SQLite in-memory Postgres replacement
-# ─────────────────────────────────────────────────────────────────────────────
 
 @pytest_asyncio.fixture(scope="session")
 async def db_engine():
@@ -223,9 +213,7 @@ async def db_engine():
     await engine.dispose()
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # 6. ASGI test client (unit / mock-integration tests)
-# ─────────────────────────────────────────────────────────────────────────────
 
 @pytest_asyncio.fixture
 async def client(db_engine) -> AsyncGenerator[AsyncClient, None]:
@@ -244,9 +232,7 @@ async def client(db_engine) -> AsyncGenerator[AsyncClient, None]:
         yield ac
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # 7. Auth fixtures (JWT tokens backed by SQLite users)
-# ─────────────────────────────────────────────────────────────────────────────
 
 async def _ensure_fixture_user(*, user_id: int, email: str, full_name: str, role) -> None:
     """Make the fixed-ID auth fixtures authoritative in the shared test DB.
@@ -322,9 +308,7 @@ async def admin_headers(db_engine) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # 8. Mock data fixtures
-# ─────────────────────────────────────────────────────────────────────────────
 
 @pytest.fixture
 def mock_user() -> dict:
@@ -341,9 +325,7 @@ def mock_engineer() -> dict:
     return {"id": 3, "email": "engineer@civicpulse.com", "full_name": "Engineer User", "role": "engineer", "is_active": True}
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # 9. Vision / ML model mocks (prevent ONNX/PyTorch loading during tests)
-# ─────────────────────────────────────────────────────────────────────────────
 
 @pytest.fixture
 def mock_ml_predict():
@@ -377,11 +359,9 @@ def mock_agent_pipeline():
         yield result
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # 10. LAYER 3: Testcontainers fixtures (integration tests only)
 #     Usage: mark test with @pytest.mark.integration
 #     Requires Docker to be running.
-# ─────────────────────────────────────────────────────────────────────────────
 
 @pytest.fixture(scope="session")
 def pg_container():

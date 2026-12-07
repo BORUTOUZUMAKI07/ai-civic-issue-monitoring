@@ -89,9 +89,7 @@ def test_get_provider_unknown_raises() -> None:
         get_provider("twitter")
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # OAuth provider profile fetching (email verification)
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 class _FakeResp:
@@ -151,10 +149,10 @@ async def test_fetch_user_github_requires_verified_email_from_user_emails() -> N
     assert profile["email"] == "primary@example.com"  # the public /user email is ignored
     assert profile["verified"] is True
     assert profile["provider_id"] == "42"
-    # The PKCE verifier must be sent on the token exchange…
+    # The PKCE verifier must be sent on the token exchange...
     assert fake.calls[0][0] == "post"
     assert fake.calls[0][2]["data"]["code_verifier"] == "cv-1"
-    # …and /user/emails must be hit unconditionally.
+    # ...and /user/emails must be hit unconditionally.
     assert any(c[0] == "get" and c[1] == "https://api.github.com/user/emails" for c in fake.calls)
 
 
@@ -204,10 +202,8 @@ async def test_fetch_user_google_unverified_claim_is_false() -> None:
     assert profile["verified"] is False
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# login_with_provider rule 4 — never link into a password-protected account
+# login_with_provider rule 4: never link into a password-protected account
 # unless the provider has verified the email
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 @pytest.mark.asyncio
@@ -351,9 +347,7 @@ async def test_oauth_new_account_created_without_existing_candidate(db_engine) -
     assert user.password_hash.startswith("$argon2")
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Password reset
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 def test_password_reset_token_round_trip() -> None:
@@ -825,9 +819,7 @@ async def test_concurrent_oauth_flows_keep_their_own_state_cookies(client: Async
         settings.GOOGLE_CLIENT_SECRET = old_google_secret
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # One-time handoff / atomic state consumption
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 @pytest.mark.asyncio

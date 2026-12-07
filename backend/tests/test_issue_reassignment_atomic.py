@@ -100,7 +100,7 @@ async def test_reassignment_rolls_back_on_failure(db_engine) -> None:
         issue = await session.get(Issue, _ISSUE_ID)
         service = IssueService(session)
 
-        # Fail at the point the new assignment would be added to the session —
+        # Fail at the point the new assignment would be added to the session,
         # i.e. after the outgoing assignment's delete and the workload deltas,
         # but before the single commit that would make them durable.
         with patch.object(session, "add", side_effect=RuntimeError("boom")):

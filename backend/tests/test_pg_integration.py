@@ -6,20 +6,20 @@ These tests need Docker. They are deliberately excluded from the default
 ``test-ci`` run (``-m 'not integration'``) and executed on their own by the
 ``test-integration`` pixi task and the ``backend-integration`` CI job.
 
-Why a real database at all? The schema features that SQLite cannot express â€”
+Why a real database at all? The schema features that SQLite cannot express —
 the ``JSONB`` columns, the ``issuetype`` enum, the ``ON DELETE`` rules
 introduced by migrations 005/007/008, the ``idempotency_keys`` table from 009,
-and the partial unique indexes from 012 â€” are exactly the ones worth proving
+and the partial unique indexes from 012 — are exactly the ones worth proving
 against PostgreSQL. The suite never trusts that a migration chain "probably
 applied"; it runs the real ``alembic upgrade head`` against a fresh
 ``postgres:16-alpine`` container and asserts on the catalog plus the runtime
 behaviour. It also runs ``alembic check`` (``test_migrations_match_the_models``)
-so a model that was never migrated â€” or a column migrated with the wrong
-nullability, as migration 001 did â€” fails the build instead of drifting
+so a model that was never migrated — or a column migrated with the wrong
+nullability, as migration 001 did — fails the build instead of drifting
 unnoticed.
 
 Whenever Docker is unavailable (no daemon, image pull failure), every test in
-this module skips itself rather than failing â€” that keeps the gate honest on
+this module skips itself rather than failing — that keeps the gate honest on
 machines without Docker without marking the module broken.
 """
 
@@ -40,9 +40,7 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 pytestmark = pytest.mark.integration
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # Fixtures
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 
 @pytest.fixture(scope="module")
@@ -74,7 +72,7 @@ def migrated_pg_url(pg) -> str:
 
     ``alembic upgrade head`` runs in its own interpreter (as production does),
     reading ``ASYNC_DATABASE_URI`` from the environment the same way the
-    deployed migration step does â€” this is the exact command the backend runs
+    deployed migration step does — this is the exact command the backend runs
     against Aiven, just pointed at the throwaway container instead.
     """
     url = pg.get_connection_url()
@@ -141,9 +139,7 @@ async def conn(pg_engine):
         yield connection
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # Schema-level assertions (the catalog)
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 
 async def test_alembic_reached_head(pg_engine) -> None:
@@ -190,7 +186,7 @@ async def test_migrations_match_the_models(migrated_pg_url) -> None:
     The ``migrated_pg_url`` fixture has already applied the real chain to the
     container, so comparing the live schema with ``Base.metadata`` catches the
     two ways a change can go missing: a model edited without a migration, and a
-    migration column created with the wrong nullability (both happened here â€”
+    migration column created with the wrong nullability (both happened here —
     migration 001 left nineteen columns nullable that the models call NOT NULL,
     which is what migration 010 fixes). Without this, drift only shows up as a
     silent ``alembic check`` failure nobody runs.
@@ -284,16 +280,14 @@ async def test_fk_on_delete_actions_match_migration_008(pg_engine) -> None:
     }
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # Behavioural assertions (what the schema lets the app do)
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 
 async def _seed_ward_user_engineer(conn) -> tuple[int, int]:
     """Insert one ward, one reporting user and one engineer; return (ward_id, engineer_id)."""
     ward_id = (
         await conn.execute(
-            # asyncpg has no native dict binding â€” `type_=JSONB` makes SQLAlchemy
+            # asyncpg has no native dict binding — `type_=JSONB` makes SQLAlchemy
             # json-encode on the way in (and json-decode on the way out).
             text(
                 "INSERT INTO wards (name, polygon, center_lat, center_lon) "

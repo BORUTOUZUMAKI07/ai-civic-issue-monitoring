@@ -33,7 +33,7 @@ except ImportError:
     _OTEL_INSTALLED = False
 
 
-# ──────────────────────── OTLP log export gating ───────────────────────────
+# OTLP log export gating
 
 
 def test_otlp_handler_disabled_by_default(monkeypatch) -> None:
@@ -68,7 +68,7 @@ def test_otlp_shutdown_is_idempotent() -> None:
     observability.shutdown_otlp_log_handler()  # second call must not raise
 
 
-# ──────────────────────── OTLP trace export gating ──────────────────────────
+# OTLP trace export gating
 
 
 def test_otlp_tracing_disabled_by_default(monkeypatch) -> None:
@@ -125,7 +125,7 @@ def test_otlp_tracing_shutdown_is_idempotent() -> None:
     observability.shutdown_otlp_tracing()  # second call must not raise
 
 
-# ─────────────────────── OTLP metric export gating ──────────────────────────
+# OTLP metric export gating
 
 
 def test_otlp_metrics_disabled_by_default(monkeypatch) -> None:
@@ -180,7 +180,7 @@ def test_record_http_request_is_noop_when_unconfigured() -> None:
     observability.record_http_request("GET", "/health", 200, 0.0123)
 
 
-# ─────────────── OTLP receiver basic auth (the Authorization header) ────────
+# OTLP receiver basic auth (the Authorization header)
 #
 # The collector's OTLP receiver is basicauth-gated on a public host (see
 # docker/otel-collector-config.yaml). These pin the handshake: an app that sends

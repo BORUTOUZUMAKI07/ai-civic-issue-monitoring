@@ -59,7 +59,7 @@ def test_validate_credentials_rejects_placeholders(password: str) -> None:
     assert mod.validate_credentials("admin@example.com", password) is not None
 
 
-# ── exactly-one-super-admin invariant ────────────────────────────────────────
+# exactly-one-super-admin invariant
 
 
 def test_super_admin_bootstrap_allowed_when_none_exists() -> None:

@@ -106,7 +106,7 @@ class _IssueRepo:
         return self.issue
 
 
-# ── transition graph ─────────────────────────────────────────────────────────
+# transition graph
 
 
 @pytest.mark.parametrize(
@@ -147,7 +147,7 @@ def test_engineer_targets_are_limited_to_work_steps() -> None:
     assert not engineer_may_transition(IssueStatus.assigned, IssueStatus.rejected)
 
 
-# ── object-level policy ──────────────────────────────────────────────────────
+# object-level policy
 
 
 async def test_admin_can_transition_any_valid_edge() -> None:
@@ -297,7 +297,7 @@ async def test_resolution_write_is_single_transaction() -> None:
     assert committed == 1
 
 
-# ── HTTP boundary: PATCH /issues/{id}/status ────────────────────────────────
+# HTTP boundary: PATCH /issues/{id}/status
 
 _ISSUE_ID = 94000
 

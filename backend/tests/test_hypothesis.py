@@ -32,9 +32,7 @@ _words = st.text(alphabet=st.characters(min_codepoint=97, max_codepoint=122), mi
 _docs = st.lists(_words, min_size=1, max_size=6)
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Tokenizer
-# ─────────────────────────────────────────────────────────────────────────────
 
 @given(st.text(max_size=200))
 @FAST
@@ -45,9 +43,7 @@ def test_tokenize_invariants(text: str) -> None:
     assert all(t.isalnum() for t in tokens)
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # BM25
-# ─────────────────────────────────────────────────────────────────────────────
 
 @given(docs=st.lists(st.text(max_size=40), min_size=1, max_size=8), query=st.text(max_size=20))
 @FAST
@@ -82,9 +78,7 @@ def test_bm25_no_overlap_scores_zero(docs: list[str]) -> None:
     assert all(s == 0.0 for s in _bm25_scores(docs, "zzz"))
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Reciprocal Rank Fusion
-# ─────────────────────────────────────────────────────────────────────────────
 
 @given(rankings=st.lists(st.lists(st.integers(min_value=0, max_value=20), max_size=10), max_size=4))
 @FAST
@@ -104,9 +98,7 @@ def test_rrf_scores_positive(rankings: list[list[int]]) -> None:
     assert all(score > 0.0 for score in _reciprocal_rank_fusion(rankings).values())
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Retrieval metrics
-# ─────────────────────────────────────────────────────────────────────────────
 
 @given(ranked=st.lists(st.booleans(), max_size=20), k=st.integers(min_value=0, max_value=25))
 @FAST
@@ -154,9 +146,7 @@ def test_mae_zero_when_perfect(values: list[int]) -> None:
     assert metrics.mean_absolute_error(values, values) == 0.0
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Cosine similarity
-# ─────────────────────────────────────────────────────────────────────────────
 
 @given(
     a=st.lists(st.floats(min_value=-10, max_value=10, allow_nan=False, allow_infinity=False), min_size=1, max_size=8),
@@ -170,9 +160,7 @@ def test_cosine_similarity_bounds_and_symmetry(a: list[float], b: list[float]) -
         assert sim == pytest.approx(_cosine_similarity(b, a), abs=1e-9)
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Idempotency request fingerprint
-# ─────────────────────────────────────────────────────────────────────────────
 
 @given(
     user_id=st.integers(min_value=1, max_value=10**9),

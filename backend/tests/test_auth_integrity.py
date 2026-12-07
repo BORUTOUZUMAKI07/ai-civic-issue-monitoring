@@ -76,7 +76,7 @@ def _foreign_token(*, purpose: str, issuer: str | None = None, audience: str | N
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
-# ── reset / verification JWTs ────────────────────────────────────────────────
+# reset / verification JWTs
 
 
 def test_reset_token_is_purpose_and_audience_scoped() -> None:
@@ -103,7 +103,7 @@ def test_verification_token_is_purpose_and_audience_scoped() -> None:
         decode_email_verification_token(create_access_token({"sub": "7"}))
 
 
-# ── WebSocket admission ──────────────────────────────────────────────────────
+# WebSocket admission
 
 
 @pytest.mark.asyncio
@@ -149,7 +149,7 @@ async def test_ws_rejects_missing_inactive_and_revoked_callers(db_engine) -> Non
         await _remove_ws_user()
 
 
-# ── OAuth identity binding ───────────────────────────────────────────────────
+# OAuth identity binding
 
 
 @pytest.mark.asyncio
@@ -186,7 +186,7 @@ async def test_oauth_refuses_unverified_relink_to_another_subject() -> None:
             await login_with_provider(object(), object(), profile)  # type: ignore[arg-type]
 
 
-# ── admin request bodies ─────────────────────────────────────────────────────
+# admin request bodies
 
 
 @pytest.mark.asyncio

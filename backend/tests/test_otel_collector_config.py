@@ -578,7 +578,7 @@ def test_render_hooks_pin_the_ci_validated_sha() -> None:
     )
 
 
-# ──────────────── the Docker half: the image must actually boot ────────────────
+# the Docker half: the image must actually boot
 #
 # Everything above asserts the *shape* of the tracked files. This section runs
 # the built image, because the failure this repo actually hit — a queue

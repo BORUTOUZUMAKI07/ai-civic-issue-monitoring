@@ -42,9 +42,7 @@ from src.shared.uploads import (
 )
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # 1. Bounded read
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 async def _upload(data: bytes, filename: str = "photo.jpg") -> UploadFile:
@@ -83,9 +81,7 @@ async def test_bounded_read_respects_a_custom_limit() -> None:
         await read_upload_bounded(await _upload(b"1234567890"), limit=5)
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # 2. Pixel ceiling (decompression bomb)
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 def _png_declaring_huge_dimensions(width: int, height: int) -> bytes:
@@ -178,9 +174,7 @@ def test_validate_image_rejects_disallowed_extension() -> None:
         svc.validate_image("payload.html", b"<script>alert(1)</script>")
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # 3. Middleware: Content-Length rejection before parsing
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 def test_json_body_limit_is_modest() -> None:
@@ -267,9 +261,7 @@ async def test_middleware_ignores_get_requests(client) -> None:
     assert res.status_code != 413
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # 4. Coordinate validation (was: ValueError → 500)
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 async def test_upload_rejects_non_numeric_latitude(client, auth_headers) -> None:
@@ -316,9 +308,7 @@ async def test_upload_rejects_oversized_description(client, auth_headers) -> Non
     assert res.status_code == 422
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # 5. JWT algorithm pinning
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 def test_algorithm_none_is_rejected_at_startup() -> None:
@@ -337,9 +327,7 @@ def test_algorithm_hs_familiy_is_accepted() -> None:
         assert s.ALGORITHM == alg
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # 6. Password policy at the API boundary
-# ─────────────────────────────────────────────────────────────────────────────
 #
 # The frontend already refused a 5-character password, but the API did not:
 # `password: str` accepted "" and "abc", so any non-browser client could create
@@ -398,9 +386,7 @@ async def test_change_password_rejects_an_absurdly_long_new_password(client, aut
     assert res.status_code == 422, res.text
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # 7. Baseline security headers
-# ─────────────────────────────────────────────────────────────────────────────
 #
 # `SecurityHeadersMiddleware` is outermost precisely so the *error* replies
 # carry them too — an error page is exactly where sniffing and framing bite.

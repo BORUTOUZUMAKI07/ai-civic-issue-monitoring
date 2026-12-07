@@ -19,7 +19,7 @@ import audit_log_archival as archival
 import retrain_model as retrain
 
 
-# ── registration gate ────────────────────────────────────────────────────────
+# registration gate
 
 
 @pytest.mark.parametrize(
@@ -75,7 +75,7 @@ def test_dispatch_uses_github_not_dagsHub(monkeypatch) -> None:
     assert kwargs["headers"]["Authorization"] == "Bearer test-token"
 
 
-# ── archival retry safety ────────────────────────────────────────────────────
+# archival retry safety
 
 
 class _FakeCollection:

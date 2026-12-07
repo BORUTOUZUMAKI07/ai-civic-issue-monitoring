@@ -139,10 +139,10 @@ def test_main_registers_every_imported_domain_router():
     )
 
 
-# ── mapper-registration guard ────────────────────────────────────────────────
+# mapper-registration guard
 #
 # Every ORM model lives in its own domain package and declares string-based
-# relationships (``relationship("Issue")``, ``relationship("Ward")``, …). Those
+# relationships (``relationship("Issue")``, ``relationship("Ward")``, etc.). Those
 # only resolve once *every* model module has been imported. ``src/models/`` is
 # the one module that pulls them all in, and importing any ``src.models.*``
 # submodule runs its ``__init__`` too.

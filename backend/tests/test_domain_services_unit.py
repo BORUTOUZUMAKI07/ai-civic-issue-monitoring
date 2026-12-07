@@ -36,7 +36,7 @@ from src.shared.errors import BadRequestError, ForbiddenError, NotFoundError
 NOW = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
 
 
-# ── fixtures / helpers ────────────────────────────────────────────────────────
+# fixtures / helpers
 
 
 def _issue(**overrides: object) -> Issue:
@@ -182,7 +182,7 @@ class _FakeEngineerRepo:
         return self.by_user.get(user_id)
 
 
-# ── pure mappers ──────────────────────────────────────────────────────────────
+# pure mappers
 
 
 def test_issue_response_from_issue_without_assignment() -> None:
@@ -211,7 +211,7 @@ def test_engineer_response_from_engineer_copies_fields() -> None:
     assert response.avg_resolution_hours == 5.5
 
 
-# ── users.rbac.require_admin ──────────────────────────────────────────────────
+# users.rbac.require_admin
 
 
 def test_require_admin_allows_admin_and_super_admin() -> None:
@@ -225,7 +225,7 @@ def test_require_admin_rejects_below_admin() -> None:
             require_admin(_user(role=role))
 
 
-# ── IssueService ──────────────────────────────────────────────────────────────
+# IssueService
 
 
 async def test_issue_service_list_review_queue_uses_injected_repo() -> None:
@@ -288,7 +288,7 @@ async def test_create_issue_with_no_wards_raises_bad_request() -> None:
     assert created == []
 
 
-# ── UserService ───────────────────────────────────────────────────────────────
+# UserService
 
 
 async def test_user_service_list_users_uses_injected_repo() -> None:
@@ -309,7 +309,7 @@ async def test_user_service_list_users_uses_injected_repo() -> None:
     }
 
 
-# ── EngineerService ───────────────────────────────────────────────────────────
+# EngineerService
 
 
 async def test_engineer_service_get_my_profile_returns_engineer() -> None:
@@ -364,7 +364,7 @@ async def test_engineer_service_list_my_assignments_without_profile_raises() -> 
         await service.list_my_assignments(999)
 
 
-# ── default wiring (injection is optional) ────────────────────────────────────
+# default wiring (injection is optional)
 
 
 def test_services_default_to_concrete_repositories_when_not_injected() -> None:

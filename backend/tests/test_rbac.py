@@ -66,7 +66,7 @@ async def _dispatch(method: str, path: str, *, auth: str | None = None, cookie: 
     return await _MIDDLEWARE.dispatch(request, _call_next)
 
 
-# ── role_at_least (unit) ──────────────────────────────────────────────────────
+# role_at_least (unit)
 
 
 def test_role_at_least_passes_equal_and_higher() -> None:
@@ -91,7 +91,7 @@ def test_role_at_least_unknown_role_fails_closed() -> None:
     assert not role_at_least("not-a-role", UserRole.viewer)  # type: ignore[arg-type]
 
 
-# ── _min_role_for (unit) ──────────────────────────────────────────────────────
+# _min_role_for (unit)
 
 
 def test_min_role_for_declared_paths() -> None:
@@ -109,7 +109,7 @@ def test_min_role_for_undeclared_path_defaults_to_field_worker() -> None:
     assert _min_role_for("/api/v1/unknown/anything") == UserRole.field_worker
 
 
-# ── dispatch passthrough (no token required) ─────────────────────────────────
+# dispatch passthrough (no token required)
 
 
 async def test_read_and_unauthenticated_writes_pass_through() -> None:
@@ -119,7 +119,7 @@ async def test_read_and_unauthenticated_writes_pass_through() -> None:
     assert (await _dispatch("POST", "/api/v1/auth/2fa/verify")).status_code == 200
 
 
-# ── dispatch credential failures (fail closed) ───────────────────────────────
+# dispatch credential failures (fail closed)
 
 
 async def test_write_without_token_is_401() -> None:
@@ -145,7 +145,7 @@ async def test_unknown_role_claim_is_401() -> None:
     assert (await _dispatch("POST", "/api/v1/resolution/", auth=bogus)).status_code == 401
 
 
-# ── dispatch hierarchy gate: resolution writes are engineering work ──────────
+# dispatch hierarchy gate: resolution writes are engineering work
 
 
 async def test_field_worker_denied_resolution_write() -> None:
@@ -165,7 +165,7 @@ async def test_real_resolution_path_enforces_engineer_floor() -> None:
     assert (await _dispatch("POST", "/api/v1/resolution", auth=_token("engineer"))).status_code == 200
 
 
-# ── dispatch hierarchy gate: admin-only paths include every higher tier ──────
+# dispatch hierarchy gate: admin-only paths include every higher tier
 
 
 async def test_engineer_denied_admin_write() -> None:
@@ -192,7 +192,7 @@ async def test_engineer_denied_ml_write() -> None:
     assert (await _dispatch("POST", "/api/v1/ml/predict", auth=_token("engineer"))).status_code == 403
 
 
-# ── dispatch hierarchy gate: default tier lets every writer through ──────────
+# dispatch hierarchy gate: default tier lets every writer through
 
 
 async def test_issue_write_allows_field_worker() -> None:
@@ -207,7 +207,7 @@ async def test_issue_write_allows_super_admin() -> None:
     assert (await _dispatch("POST", "/api/v1/issues/", auth=_token("super_admin"))).status_code == 200
 
 
-# ── dispatch cookie transport ─────────────────────────────────────────────────
+# dispatch cookie transport
 
 
 async def test_cookie_token_is_honored() -> None:

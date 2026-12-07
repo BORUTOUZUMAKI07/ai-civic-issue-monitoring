@@ -21,7 +21,7 @@ UPLOAD_URL = "/api/v1/issues/upload"
 
 USER_ID = 1
 FILENAME = "pothole.png"
-# Never decoded on these paths — only hashed — so the bytes are arbitrary.
+# Never decoded on these paths, only hashed, so the bytes are arbitrary.
 CONTENT = b"\x89PNG\r\n\x1a\nnot-a-real-image"
 LAT = 22.3072
 LON = 73.1812
