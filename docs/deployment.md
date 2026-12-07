@@ -1,4 +1,4 @@
-# Deployment & Release
+﻿# Deployment & Release
 
 The canonical production runbook is
 [`docs/production-deployment.md`](production-deployment.md).
@@ -83,13 +83,13 @@ environment.
 Two one-off steps run against the target database; the backend image ships
 neither `backend/scripts/` nor a way to create an admin through the API.
 
-**1. Ward seeding** — run locally with `backend/.env` pointing at the target DB:
+**1. Ward seeding** â€” run locally with `backend/.env` pointing at the target DB:
 
 ```bash
 pixi run seed        # runs scripts/seed_wards.py
 ```
 
-**2. The first admin** — the public API only registers `field_worker`/`viewer`
+**2. The first admin** â€” the public API only registers `field_worker`/`viewer`
 accounts and only a `super_admin` can promote anyone, so a fresh database cannot
 reach the admin console at all. Bootstrap it locally (same `backend/.env`) **only
 on a fresh, empty database**:

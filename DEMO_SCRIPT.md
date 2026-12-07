@@ -1,8 +1,8 @@
 # Demo Script
 
-A live walkthrough of the CivicPulse platform for the Vadodara Municipal Corporation.
+A short walkthrough of CivicPulse for the Vadodara Municipal Corporation.
 
-## 1. Pre-Demo Setup (5 minutes before)
+## 1. Before the demo
 
 1. Start the backend:
    ```bash
@@ -12,51 +12,51 @@ A live walkthrough of the CivicPulse platform for the Vadodara Municipal Corpora
    ```bash
    pixi run frontend
    ```
-3. Verify:
+3. Check:
    - Frontend: http://localhost:3000
    - Backend API docs: http://localhost:8000/docs
-   - Health check: `Invoke-RestMethod http://localhost:8000/health` (should show `"database": true`)
-4. Login with a field-worker account (create one via the Register page if needed).
+   - Health: `Invoke-RestMethod http://localhost:8000/health` (should show `"database": true`)
+4. Log in with a field-worker account (or create one from the Register page).
 
-## 2. The Pitch (Script)
+## 2. Demo flow
 
-### Act I: The Problem (1 min)
-- **Show:** The Login page, then the Dashboard.
-- **Say:** "Civic issues like potholes and garbage are identified only through citizen complaints. Many issues go unnoticed for days, with no automated detection or priority-based routing."
+### Act 1: The problem (1 min)
+- **Show:** Login page, then Dashboard.
+- **Say:** "Civic issues like potholes, garbage, and debris are usually found only when someone complains. Many problems go unnoticed for days, and there is no clear way to prioritize or route them."
 
-### Act II: The Solution — Live Dashboard (1 min)
-- **Show:** Dashboard (already logged in).
-- **Say:** "Field workers capture issues with their phones. The system auto-classifies each one with AI, maps it to its ward via GPS geo-fencing, and routes it to the right engineer."
-- **Point to:** KPI cards (Total Reports, In Progress, Assigned, Resolved), the Issue Status donut, Issues by Category chart, and Top Wards.
-- **Say:** "Every number here updates live from the platform's real-time feed."
+### Act 2: Dashboard (1 min)
+- **Show:** Dashboard after login.
+- **Say:** "Field workers capture issues on their phones. The system classifies the report, maps it to the right ward using GPS, and routes it to an engineer."
+- **Point to:** KPI cards (Total Reports, In Progress, Assigned, Resolved), Issue Status chart, Issues by Category chart, and Top Wards.
+- **Say:** "These numbers come from live issue data."
 
-### Act III: The Report Flow (1.5 min)
-- **Show:** Issues page → click "Report an issue".
-- **Action:** Upload a photo (GPS coordinates are read from the image, falling back to device location, then a manual map picker).
-- **Say:** "The report is classified immediately and assigned to the correct ward."
+### Act 3: Reporting an issue (1.5 min)
+- **Show:** Issues page, then click "Report an issue".
+- **Action:** Upload a photo. GPS is read from the image first, then device location, then a manual map pin if needed.
+- **Say:** "The report is classified and assigned to the correct ward."
 - **Show:** The issue detail page.
-- **Point to:** the detected category, detection confidence bar, severity, "Similar reports" list, and the Actions panel.
-- **Say:** "The AI also finds similar past reports so engineers can see recurring problem areas."
+- **Point to:** detected category, confidence, severity, similar reports, and the Actions panel.
+- **Say:** "Similar past reports help engineers spot repeat problem areas."
 
-### Act IV: Resolution Lifecycle (1 min)
+### Act 4: Resolution (1 min)
 - **Show:** The Actions panel on an open issue.
-- **Say:** "An issue moves through a clear lifecycle — assigned to an engineer, work starts, then the engineer uploads a resolution photo to close it."
-- **Show:** The Timeline card, then the dashboard KPI updates.
+- **Say:** "An issue moves from assigned to in progress, then the engineer uploads a resolution photo to close it."
+- **Show:** The timeline and the updated dashboard numbers.
 
-### Act V: The MLOps Backbone (1 min)
+### Act 5: MLOps (1 min)
 - **Show:** DagsHub / GitHub repo.
-- **Say:** "Under the hood this is a full MLOps pipeline. Every dataset and model is versioned with DVC, experiments are tracked with MLflow on DagsHub, and scheduled drift detection retrains the model when real-world images shift — for example during monsoon season."
-- **Conclude:** "So the city's AI never fails silently. Thank you."
+- **Say:** "Datasets and models are versioned with DVC, experiments are tracked with MLflow on DagsHub, and Prefect runs scheduled drift checks. If real-world data shifts, we can retrain the model."
+- **Close:** "That keeps the system reliable as conditions change. Thank you."
 
-## 3. Quick Tips
+## 3. Tips
 
-- Speak slowly; let each page load before moving on.
-- Wait 1–2 seconds between uploads so updates feel real.
-- If the Issues page shows "Offline", the WebSocket reconnects automatically — it's the live-feed badge, not an error.
-- Use the Map page to show citywide coverage; the floating badge shows total reports and categories.
+- Speak slowly and let each page load.
+- Pause briefly between actions so updates are easy to see.
+- If the Issues page shows "Offline", the live feed reconnects automatically.
+- Use the Map page to show citywide coverage.
 
-## 4. Q&A Notes
+## 4. Q&A notes
 
-- **"How does classification work?"** — A computer-vision model (trained on civic-issue photos) classifies the issue; a keyword classifier is the fallback for text-only reports. Low-confidence reports are flagged for review.
-- **"How do you handle bad GPS?"** — If photo/device coordinates are missing, the field worker drops a pin on the map; the nearest ward is derived from geo-fencing.
-- **"What makes this production-ready?"** — Hosted Postgres + Redis, containerized deploy, CI/CD with GitHub Actions, DVC versioning, MLflow experiment tracking, and scheduled drift monitoring.
+- **How does classification work?** A MobileNetV2 image model classifies the photo into pothole, garbage, debris, or non-civic. A keyword fallback is used when image inference is unavailable. Low-confidence reports go to review.
+- **How do you handle bad GPS?** If photo/device coordinates are missing, the field worker can drop a pin on the map. The ward is resolved from geo-fencing.
+- **What makes this production-ready?** Hosted Postgres and Redis, Docker, CI/CD on GitHub Actions, DVC versioning, MLflow tracking, and scheduled drift monitoring.

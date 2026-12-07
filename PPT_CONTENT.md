@@ -1,87 +1,80 @@
 # PU Code Hackathon 3.0 - PPT Content
 
-> **IMPORTANT:** Max 4 slides. Use bullet points. Save as PDF.
+> Max 4 slides. Use bullet points. Save as PDF.
 
 ---
 
-## SLIDE 1: Basic Details
+## Slide 1: Basic details
 
 | Field | Value |
 | :--- | :--- |
-| **Problem Statement Title** | AI-Based Civic Issue Monitoring System |
-| **Track Name** | Smart Energy Monitoring & Optimization System |
+| **Problem statement** | AI-Based Civic Issue Monitoring System |
+| **Track** | Smart Energy Monitoring & Optimization System |
 
 ---
 
-## SLIDE 2: Idea / Solution Description
+## Slide 2: Idea / solution
 
-### The Problem
-- Current civic issues (potholes, garbage, debris) are identified through citizen complaints
-- Many issues remain unidentified for days/weeks
-- No automated detection or priority-based routing
+### Problem
+- Civic issues (potholes, garbage, debris) are mostly found through complaints.
+- Many issues stay unresolved because there is no automated detection or routing.
+- Field teams do not get a clear priority view.
 
-### Our Solution
-- AI-powered mobile app for VMC field employees
-- Auto-classifies issues using Computer Vision (PyTorch)
-- Geo-fencing maps location to 19 Vadodara wards
-- Auto-routes to concerned engineer (ward-wise teams)
-- Engineers upload resolution photo to close issues
+### Solution
+- Mobile-friendly web app for field workers to capture geo-tagged issue photos.
+- Image model classifies the issue (pothole, garbage, debris) and flags non-civic images.
+- Geo-fencing maps the report to the correct ward.
+- The system assigns work to engineers and tracks the issue until resolution.
+- Engineers close an issue by uploading a resolution photo.
 
-### Process Flow
+### Process flow
 ```
-[Employee Captures Image] → [AI Classification] → [Geo-fencing (19 Wards)] → [Auto-Route to Engineer] → [Resolution Upload] → [Issue Closed]
+[Capture photo] -> [AI classification] -> [Ward mapping] -> [Engineer assignment] -> [Resolution photo] -> [Closed]
 ```
 
-### Technology Stack
+### Tech stack
 | Layer | Technology |
 | :--- | :--- |
-| **Frontend** | Next.js 16 + Tailwind v4 + shadcn/ui (PWA-ready) |
+| **Frontend** | Next.js 16, React, Tailwind CSS, shadcn/ui |
 | **Backend** | FastAPI (Python) |
-| **ML Model** | PyTorch + Transformers |
-| **Containerization** | Docker + Docker Compose |
-| **Monitoring** | New Relic APM + Statistical Drift Detection (Prefect) |
-| **MLOps** | DVC + DagsHub + GitHub Actions |
+| **ML** | PyTorch, MobileNetV2, ONNX inference |
+| **Data** | PostgreSQL, Redis, MongoDB |
+| **MLOps** | DVC, DagsHub, MLflow, Prefect |
+| **DevOps** | Docker, GitHub Actions CI/CD |
 
 ---
 
-## SLIDE 3: Use Cases & Unique Features
+## Slide 3: Use cases and value
 
-### Use Cases
-1. **Field Survey**: VMC employees survey city on two-wheelers, capture issues via app
-2. **Auto-Detection**: System identifies issue type (pothole/garbage/debris) automatically
-3. **Smart Routing**: Issue sent to correct ward engineer based on GPS coordinates
-4. **Resolution Tracking**: Engineer uploads "after" photo to mark issue resolved
-5. **Real-Time Monitoring**: Dashboard shows all open/resolved issues citywide
+### Use cases
+1. **Field survey:** Worker captures a civic issue photo during a city round.
+2. **Auto classification:** The model predicts pothole, garbage, or debris.
+3. **Ward routing:** GPS coordinates map the issue to the correct ward.
+4. **Resolution tracking:** Engineer updates status and uploads an after photo.
+5. **Admin view:** Dashboard shows open, assigned, and resolved issues.
 
-### Unique Value Proposition (What Makes Us Different)
-- **Real-Time Drift Monitoring**: Scheduled statistical drift detection alerts if the AI model's confidence/labels shift from baseline (e.g., monsoon changes road images)
-- **Proactive Alerts**: New Relic alerts when model confidence drops
-- **Enterprise MLOps**: Data versioning (DVC) + Experiment tracking (DagsHub)
-- **Production-Ready**: CI/CD, Docker, New Relic monitoring included
-
----
-
-## SLIDE 4: Dependencies & Future Scope
-
-### Dependencies / Show Stoppers
-1. **Internet Connectivity**: App requires internet for AI inference and routing
-2. **GPS Accuracy**: Geofencing depends on accurate location data
-3. **Training Data**: Model accuracy depends on quality training images
-
-### Mitigation Strategies
-- Offline mode for image capture, sync when connected
-- Fallback to nearest ward if GPS is inaccurate
-- Continuous model improvement with new field data
-
-### Future Scope / Business Potential
-- Add more classes: Stray cattle, Open manholes, Street light faults
-- Citizen portal for public issue reporting
-- SMS/WhatsApp alerts to engineers
-- Analytics dashboard for VMC leadership
-- Can be deployed to any Municipal Corporation in India (SaaS model)
+### What makes it useful
+- **Review queue:** Low-confidence or unclear reports go to admin review.
+- **Drift monitoring:** Prefect checks model drift on a schedule.
+- **MLOps workflow:** Data, experiments, and model artifacts are versioned.
+- **Production setup:** Auth, RBAC, rate limits, CI checks, and containerized deploy.
 
 ---
 
-## ABSTRACT (Separate Submission)
+## Slide 4: Dependencies and future scope
 
-> The AI-Based Civic Issue Monitoring System is a production-grade solution for Vadodara Municipal Corporation to proactively identify and resolve civic issues. Field employees capture images using a mobile PWA, which are automatically classified using a PyTorch-based Computer Vision model. The system uses geo-fencing to map issues to Vadodara's 19 administrative wards and auto-routes them to concerned engineers. Engineers close issues by uploading resolution photos. The system includes scheduled statistical drift detection, enterprise monitoring (New Relic), and a full CI/CD pipeline. Built with FastAPI, Next.js, Docker, and MLOps best practices (DVC, DagsHub).
+### Dependencies
+- Internet connection for upload and inference.
+- GPS/location quality for ward mapping.
+- Good training data for model accuracy.
+
+### Mitigation
+- Manual map pin when GPS is missing.
+- Human review for low-confidence predictions.
+- Retraining pipeline when data drifts.
+
+### Future scope
+- Add more classes (streetlights, waterlogging, sewage).
+- Citizen reporting portal.
+- SMS/WhatsApp notifications.
+- Ward-level analytics for municipal leadership.
