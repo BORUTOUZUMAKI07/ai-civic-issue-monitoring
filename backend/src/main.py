@@ -15,7 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-import src.models  # noqa: F401 — register every ORM model on Base.metadata
+import src.models  # noqa: F401 - register every ORM model on Base.metadata
 from src.core.config import settings
 from src.core.database import check_db_health, engine, init_db
 from src.core.email import gmail_configured
@@ -162,25 +162,15 @@ def create_app(lifespan_override=None):
     )
 
     app.add_middleware(LoggingMiddleware)
-    # Added before the rate limiter in this list = *inside* it (a later
-    # add_middleware wraps the earlier ones), so an oversized body is still
-    # counted against the caller's budget but never reaches FastAPI's parser —
-    # which would otherwise spool a big file to disk, or accumulate a big JSON
-    # body in memory, before any size check could run.
+    # Runs inside the rate limiter (added later = wrapped earlier), so oversized
+    # bodies are still counted but never reach FastAPI's body parser.
     app.add_middleware(RequestBodyLimitMiddleware)
     app.add_middleware(RateLimitMiddleware)
     app.add_middleware(RBACMiddleware)
-    # Added after the app's own middleware, so it wraps the rate-limit and RBAC
-    # layers and the router: RED metrics then cover throttled (429) and rejected
-    # (401/403) requests too, not just the ones that reach a handler. (The trace
-    # instrumentor wired below is added even later, so it stays outermost.)
-    # Recording is a no-op until setup_otlp_metrics() wires a provider, so an
-    # unconfigured app pays nothing.
+    # Wraps rate-limit/RBAC/router so RED metrics include 429/401/403 responses.
+    # No-op until setup_otlp_metrics() wires a provider.
     app.add_middleware(OTelMetricsMiddleware)
-    # Outermost of the app's own middleware (only the trace instrumentor, added
-    # below, sits outside it), so the baseline headers land on *every* response
-    # — including the 429s and 401/403s assembled by the layers above, which
-    # never reach a handler.
+    # Outermost app middleware so baseline headers cover 429/401/403 responses too.
     app.add_middleware(SecurityHeadersMiddleware)
 
     # Layer-1 -> Layer-2 export. Wired at build time so the global providers
@@ -305,7 +295,7 @@ async def lifespan(app: FastAPI):
 
     if db_ok:
         # Deployment invariant: exactly one super admin. Diagnostic only (see
-        # src.domains.users.super_admin) — a bootstrap gap must not restart-loop
+        # src.domains.users.super_admin) - a bootstrap gap must not restart-loop
         # the fleet, but it must be loud in the structured log stream.
         await verify_super_admin_invariant()
 

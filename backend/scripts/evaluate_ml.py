@@ -64,9 +64,7 @@ LEGACY_LABEL_MAP = {
 }
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Classifier evaluation
-# ─────────────────────────────────────────────────────────────────────────────
 
 def _load_golden(path: Path) -> list[dict]:
     if not path.exists():
@@ -145,9 +143,7 @@ def evaluate_classifier(args: argparse.Namespace) -> dict:
     return report
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Retrieval evaluation
-# ─────────────────────────────────────────────────────────────────────────────
 
 async def _retrieval_available() -> tuple[bool, str]:
     """True when the DB has embedded issues AND the embedder answers."""
@@ -238,7 +234,6 @@ async def run_retrieval(args: argparse.Namespace) -> dict:
     return reports
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Evaluate the civic-issue ML stack")

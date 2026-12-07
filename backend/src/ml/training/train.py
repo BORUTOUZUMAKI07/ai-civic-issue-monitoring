@@ -50,9 +50,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
 # Configuration
-# ---------------------------------------------------------------------------
 NUM_CLASSES = len(CLASS_NAMES)
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 SEED = int(os.getenv("TRAIN_SEED", "42"))
@@ -129,9 +127,7 @@ def seed_everything(seed: int) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
-# ---------------------------------------------------------------------------
 # Data
-# ---------------------------------------------------------------------------
 def make_train_transform() -> transforms.Compose:
     return transforms.Compose(
         [
@@ -237,11 +233,9 @@ def class_balanced_weights(counts: list[int], beta: float = CLASS_BALANCE_BETA) 
     return [w / mean for w in weights]
 
 
-# ---------------------------------------------------------------------------
 # PEFT method search space is defined in configs/training.yaml (search section),
 # loaded above into PEFT_METHODS / LORA_R_OPTIONS / LORA_DROPOUT_OPTIONS /
 # LR_MIN / LR_MAX / LR_LOG / BATCH_SIZE_OPTIONS / UNFREEZE_OPTIONS.
-# ---------------------------------------------------------------------------
 
 
 def build_optimizer(model, lr: float, peft_method: str):
@@ -295,9 +289,7 @@ def safe_log_metrics(metrics: dict, step: int | None = None) -> None:
         logger.warning("MLflow log_metrics failed (offline?): %s", e)
 
 
-# ---------------------------------------------------------------------------
 # Training helpers
-# ---------------------------------------------------------------------------
 def train_one_epoch(
     model, loader, criterion, optimizer, device, epoch: int = 0, n_epochs: int = 0
 ) -> tuple[float, float]:
@@ -360,9 +352,7 @@ def evaluate_metrics(model, loader, criterion, device, num_classes: int) -> dict
     }
 
 
-# ---------------------------------------------------------------------------
 # Optuna objective
-# ---------------------------------------------------------------------------
 def objective(trial: optuna.Trial, data_path: str, n_epochs: int) -> float:
     """Optuna objective: maximize val macro-F1."""
     seed_everything(SEED + trial.number)
@@ -503,9 +493,7 @@ def objective(trial: optuna.Trial, data_path: str, n_epochs: int) -> float:
     return best_val_f1
 
 
-# ---------------------------------------------------------------------------
 # Main
-# ---------------------------------------------------------------------------
 def main():
     """Main training: Optuna search → best params → full training → test eval."""
     t0 = time.time()
