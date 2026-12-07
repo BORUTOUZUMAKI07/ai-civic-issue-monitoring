@@ -115,6 +115,14 @@ async def reset_password(db, token: str, new_password: str) -> None:
         raise PasswordResetTokenInvalid()
 
     user.password_hash = await hash_password_async(new_password)
+    # A reset link proves email ownership. If the account was OAuth-only,
+    # setting a password must also clear the OAuth-only marker or login will
+    # keep rejecting password sign-in.
+    user.oauth_provider = None
+    user.oauth_sub = None
+    if not getattr(user, "email_verified", True):
+        user.email_verified = True
+        user.email_verified_at = datetime.now(timezone.utc)
     await db.commit()
     await db.refresh(user)
 

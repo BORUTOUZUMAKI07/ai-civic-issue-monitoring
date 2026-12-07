@@ -492,6 +492,49 @@ async def test_reset_password_invalid_token(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
+async def test_oauth_only_account_can_reset_password_and_login(client: AsyncClient) -> None:
+    from unittest.mock import AsyncMock, patch
+
+    from src.core.database import AsyncSessionLocal, engine
+    from src.core.security import hash_password
+    from src.domains.users.models.user import User, UserRole
+    from src.models.base import Base
+
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    async with AsyncSessionLocal() as session:
+        session.add(
+            User(
+                id=991,
+                email="oauth-reset@civicpulse.com",
+                password_hash=hash_password("!"),
+                full_name="OAuth User",
+                role=UserRole.field_worker,
+                is_active=True,
+                oauth_provider="google",
+                oauth_sub="google-sub-991",
+                email_verified=True,
+            )
+        )
+        await session.commit()
+
+    with patch("src.domains.auth.password_reset.send_email_async", new=AsyncMock(return_value=True)):
+        res = await client.post("/api/v1/auth/forgot-password", json={"email": "oauth-reset@civicpulse.com"})
+    assert res.status_code == 200
+
+    token = create_password_reset_token(991)
+    reset = await client.post("/api/v1/auth/reset-password", json={"token": token, "new_password": "NewPass123!"})
+    assert reset.status_code == 200
+
+    login = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "oauth-reset@civicpulse.com", "password": "NewPass123!"},
+    )
+    assert login.status_code == 200
+
+
+@pytest.mark.asyncio
 async def test_oauth_providers_endpoint(client: AsyncClient) -> None:
     old_google_id = settings.GOOGLE_CLIENT_ID
     old_google_secret = settings.GOOGLE_CLIENT_SECRET
