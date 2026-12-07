@@ -15,10 +15,10 @@ Usage:
 
 Output:
     data/reviewed/
-      broken_streetlight/       ← admin-labeled, ready for retrain
-      maybe_broken_streetlight/ ← AI-guessed, human confirms
-      maybe_garbage/
-      unsure/                   ← no description, must check manually
+      pothole/                  ← admin-labeled, ready for retrain
+      non_civic/                ← admin-confirmed rejects (model reject class)
+      maybe_pothole/            ← AI-guessed, human confirms
+      unsure/                   ← no description or unknown legacy label
 """
 
 from __future__ import annotations
@@ -35,15 +35,38 @@ logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUTPUT = PROJECT_ROOT / "data" / "reviewed"
 
+# Must stay aligned with `configs/class_names.json`: these are the only folder
+# names the trainer accepts. The text fallback intentionally never guesses the
+# `non_civic` reject class.
 CIVIC_KEYWORDS: dict[str, list[str]] = {
-    "pothole": ["pothole", "road damage", "road crack", "broken road"],
+    "pothole": ["pothole", "road damage", "road crack", "broken road", "asphalt", "road repair"],
     "garbage": ["garbage", "waste", "trash", "rubbish", "dump", "litter"],
-    "broken_streetlight": ["streetlight", "street light", "lamp", "no light"],
-    "waterlogging": ["waterlogging", "flood", "water", "drainage", "stagnant"],
-    "debris": ["debris", "rubble", "construction waste"],
-    "sewage": ["sewage", "sewer", "clogged drain", "blocked drain"],
-    "road_damage": ["road damage", "road broken", "asphalt", "road repair"],
+    "debris": ["debris", "rubble", "construction waste", "illegal construction", "encroach"],
 }
+
+# Values written to `human_label` by older review flows used a 7-class
+# vocabulary. Fold the ones that still have a canonical home; anything absent
+# here (broken_streetlight, waterlogging, sewage) goes to `unsure` rather than
+# creating a folder the model cannot learn.
+HUMAN_LABEL_ALIASES: dict[str, str] = {
+    "pothole": "pothole",
+    "road_damage": "pothole",
+    "garbage": "garbage",
+    "trash": "garbage",
+    "debris": "debris",
+    "construction": "debris",
+    "illegal_construction": "debris",
+    "non_civic": "non_civic",
+    "noncivic": "non_civic",
+}
+
+
+def canonical_human_label(raw: str | None) -> str | None:
+    """Map a stored human label onto a trainable class folder."""
+    if not raw:
+        return None
+    key = raw.strip().lower().replace("-", "_").replace(" ", "_")
+    return HUMAN_LABEL_ALIASES.get(key)
 
 
 def guess_label_from_description(description: str) -> str | None:
@@ -149,11 +172,15 @@ async def main() -> None:
         description = doc.get("description", "")
 
         if human_label:
-            # Pass 1: admin already labeled → confirmed class folder
-            safe = human_label.replace(" ", "_").lower()
-            target = args.output / safe
+            # Pass 1: admin already labeled → confirmed class folder. Unknown
+            # legacy labels must not become unsupported training folders.
+            canonical = canonical_human_label(human_label)
+            if canonical is None:
+                logger.warning("Unknown human label %r; exporting to unsure", human_label)
+                canonical = "unsure"
+            target = args.output / canonical
             await copy_image(image_url, target, args.dry_run)
-            stats[safe] = stats.get(safe, 0) + 1
+            stats[canonical] = stats.get(canonical, 0) + 1
         else:
             # Pass 2: no label → AI pre-sort
             guessed = guess_label_from_description(description)

@@ -61,11 +61,11 @@ const features = [
 
 const marqueeItems = [
   "Pothole Detection",
-  "Streetlight Monitoring",
-  "Waste Management",
-  "Waterlogging Alerts",
+  "Garbage Detection",
+  "Debris & Rubble",
   "Road Health",
-  "Drainage & Sewage",
+  "Ward-Level Routing",
+  "Severity Scoring",
   "Public Safety",
   "Community Feedback",
 ];

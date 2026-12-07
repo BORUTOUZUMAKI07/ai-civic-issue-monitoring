@@ -7,6 +7,7 @@ from pathlib import Path
 
 import torch
 
+from src.ml.classes import CLASS_NAMES
 from src.ml.models.build_model import build_model, robust_load_state_dict
 
 logger = logging.getLogger(__name__)
@@ -17,15 +18,21 @@ ONNX_PATH = PROJECT_ROOT / "models" / "model.onnx"
 
 
 def export_to_onnx(
-    num_classes: int = 4,
+    num_classes: int | None = None,
     output_path: Path | str | None = None,
     opset: int = 17,
 ) -> Path:
     """Export trained MobileNetV2 to ONNX format.
 
+    ``num_classes`` defaults to the configured model class list, so the export
+    cannot silently disagree with ``configs/class_names.json``.
+
     Returns path to the exported ONNX model.
     """
     output_path = Path(output_path) if output_path else ONNX_PATH
+
+    if num_classes is None:
+        num_classes = len(CLASS_NAMES)
 
     device = torch.device("cpu")
     model = build_model(num_classes)

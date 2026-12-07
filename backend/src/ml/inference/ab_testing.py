@@ -30,6 +30,7 @@ from PIL import Image
 # lookup for `model.pth` / `model.onnx` silently returned "not found". A/B
 # testing could therefore never find the champion model, let alone a
 # challenger, while looking entirely wired up.
+from src.ml.classes import CLASS_NAMES
 from src.ml.inference.predict import MODELS_DIR
 
 logger = logging.getLogger(__name__)
@@ -42,8 +43,6 @@ CHAMPION_PATH = MODELS_DIR / "model.pth"
 CHAMPION_ONNX = MODELS_DIR / "model.onnx"
 CHALLENGER_PATH = MODELS_DIR / "model_challenger.pth"
 CHALLENGER_ONNX = MODELS_DIR / "model_challenger.onnx"
-
-CLASS_NAMES = ["debris", "garbage", "non_civic", "pothole"]
 
 
 @dataclass

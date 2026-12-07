@@ -41,6 +41,8 @@ from torch.utils.data import ConcatDataset, DataLoader
 from torchvision import datasets, transforms
 from tqdm import tqdm
 
+from src.ml.classes import CLASS_NAMES
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(message)s",
@@ -51,8 +53,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
-NUM_CLASSES = 4
-CLASS_NAMES = ["debris", "garbage", "non_civic", "pothole"]
+NUM_CLASSES = len(CLASS_NAMES)
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 SEED = int(os.getenv("TRAIN_SEED", "42"))
 
@@ -154,6 +155,22 @@ def make_val_transform() -> transforms.Compose:
     )
 
 
+def validate_dataset_classes(classes: list[str], split: str) -> None:
+    """Fail fast when a split drifts from ``configs/class_names.json``.
+
+    ``ImageFolder`` derives both the labels and their index order from the
+    folder names (alphabetically). Inference reads the config instead, so a
+    mismatch would train a model whose output indices mean something different
+    from what the deployed predictor reports.
+    """
+    if classes != CLASS_NAMES:
+        raise ValueError(
+            f"{split} split classes {classes} do not match "
+            f"configs/class_names.json {CLASS_NAMES}; update the dataset or the "
+            "config before training."
+        )
+
+
 def get_dataloaders(data_path: str, batch_size: int) -> tuple[DataLoader, DataLoader, DataLoader | None, list[str]]:
     """Load train/val/test data from data/raw directory.
 
@@ -169,6 +186,8 @@ def get_dataloaders(data_path: str, batch_size: int) -> tuple[DataLoader, DataLo
 
     train_dataset = datasets.ImageFolder(str(train_dir), transform=train_transform)
     val_dataset = datasets.ImageFolder(str(val_dir), transform=val_transform)
+    validate_dataset_classes(train_dataset.classes, "train")
+    validate_dataset_classes(val_dataset.classes, "val")
 
     train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=0)
     val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False, num_workers=0)
@@ -176,6 +195,7 @@ def get_dataloaders(data_path: str, batch_size: int) -> tuple[DataLoader, DataLo
     test_loader = None
     if test_dir.exists():
         test_dataset = datasets.ImageFolder(str(test_dir), transform=val_transform)
+        validate_dataset_classes(test_dataset.classes, "test")
         test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, num_workers=0)
 
     return train_loader, val_loader, test_loader, train_dataset.classes
@@ -736,7 +756,7 @@ def main():
         mlflow.start_run(run_id=run_id)
         model_signature = ModelSignature(
             inputs=Schema([TensorSpec(np.dtype("float32"), (-1, 3, 224, 224), "input")]),
-            outputs=Schema([TensorSpec(np.dtype("float32"), (-1, len(CLASS_NAMES)), "output")]),
+            outputs=Schema([TensorSpec(np.dtype("float32"), (-1, len(classes)), "output")]),
         )
         # DagsHub's MLflow server does not support the 3.x "logged model" store, so
         # mlflow.pytorch.log_model uploads nothing there. Use the classic
@@ -765,7 +785,7 @@ def main():
     try:
         from src.ml.models.export_onnx import export_to_onnx
 
-        export_to_onnx(num_classes=len(CLASS_NAMES), opset=18)
+        export_to_onnx(num_classes=len(classes), opset=18)
     except Exception as e:
         logger.warning("ONNX export failed (non-fatal): %s", e)
 

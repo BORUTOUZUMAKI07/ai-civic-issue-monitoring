@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import concurrent.futures
-import json
 import logging
 import threading
 import time
@@ -14,6 +13,7 @@ import numpy as np
 from PIL import Image
 
 from src.core.observability import record_ml_inference
+from src.ml.classes import CLASS_NAMES
 
 logger = logging.getLogger(__name__)
 
@@ -34,14 +34,12 @@ def _find_app_root() -> Path:
 
 APP_ROOT = _find_app_root()
 
-# `configs` always lives alongside `src`. `models` is a sibling of the app root
-# on the host (repo root) but a sibling of `src` in the container (`/app/models`).
-CONFIGS_DIR = APP_ROOT / "configs"
+# `models` is a sibling of the app root on the host (repo root) but a sibling
+# of `src` in the container (`/app/models`).
 MODELS_DIR = APP_ROOT / "models" if (APP_ROOT / "models").is_dir() else APP_ROOT.parent / "models"
 
 ADAPTER_DIR = MODELS_DIR / "adapter"
 ONNX_PATH = MODELS_DIR / "model.onnx"
-CLASS_NAMES_PATH = CONFIGS_DIR / "class_names.json"
 
 
 def _get_model_path() -> Path:
@@ -55,18 +53,6 @@ def _get_model_path() -> Path:
 
 MODEL_PATH = _get_model_path()
 
-
-def _load_class_names() -> list[str]:
-    """Load class names from config file, falling back to hardcoded default."""
-    if CLASS_NAMES_PATH.exists():
-        with open(CLASS_NAMES_PATH) as f:
-            names = json.load(f)
-        if isinstance(names, list) and names:
-            return names
-    return ["debris", "garbage", "non_civic", "pothole"]
-
-
-CLASS_NAMES = _load_class_names()
 
 _model = None
 # Deliberately untyped: this holds a `torch.device` when torch is importable

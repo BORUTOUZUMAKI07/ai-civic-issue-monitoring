@@ -16,8 +16,10 @@ Layers checked here:
     configs/class_names.json   trained model class list
     data/seed/issues.json      generated seed rows
 """
+
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
 
@@ -30,6 +32,7 @@ from src.core.gate import (
 from src.domains.issues.models.issue import ISSUE_TYPE_MAP, IssueType
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+FRONTEND_SRC = BACKEND_DIR.parent / "frontend" / "src"
 CANONICAL = {"pothole", "garbage", "debris"}
 REJECT_CLASS = "non_civic"
 REMOVED = {"road_damage", "sewage", "broken_streetlight", "waterlogging"}
@@ -38,6 +41,15 @@ REMOVED = {"road_damage", "sewage", "broken_streetlight", "waterlogging"}
 def _model_classes() -> list[str]:
     path = BACKEND_DIR / "configs" / "class_names.json"
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _load_script(name: str):
+    path = BACKEND_DIR / "scripts" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"_taxonomy_{name}", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def test_db_enum_is_the_canonical_three() -> None:
@@ -101,3 +113,38 @@ def test_seed_rows_only_use_canonical_types() -> None:
 def test_removed_types_are_absent_from_the_lookup_layer() -> None:
     assert REMOVED & set(ISSUE_TYPE_MAP) == set()
     assert REMOVED & CIVIC_LABELS == set()
+
+
+def test_class_config_is_the_single_source_of_truth() -> None:
+    from src.ml.classes import CLASS_NAMES
+
+    assert CLASS_NAMES == _model_classes()
+
+
+def test_review_export_only_targets_trainable_classes() -> None:
+    script = _load_script("export_reviewed_uploads")
+
+    # AI pre-sort may only propose civic classes; administered labels may also
+    # name the model's reject class, but never a retired category.
+    assert set(script.CIVIC_KEYWORDS) == CANONICAL
+    assert set(script.HUMAN_LABEL_ALIASES.values()) <= CANONICAL | {REJECT_CLASS}
+
+    # Retired labels without a canonical home must land in `unsure` instead of
+    # becoming unsupported folders under data/reviewed.
+    for retired in ("broken_streetlight", "waterlogging", "sewage"):
+        assert script.canonical_human_label(retired) is None
+
+
+def test_frontend_display_copy_has_no_retired_classes() -> None:
+    # User-facing copy must only promise categories the model can actually
+    # predict. Scan the display surfaces that previously drifted.
+    display_files = [
+        FRONTEND_SRC / "app" / "page.tsx",
+        FRONTEND_SRC / "app" / "(authenticated)" / "engineers" / "page.tsx",
+        FRONTEND_SRC / "lib" / "format.ts",
+    ]
+    retired = ("streetlight", "street light", "waterlogging", "water logging", "sewage", "road_damage")
+    for path in display_files:
+        text = path.read_text(encoding="utf-8").lower()
+        for token in retired:
+            assert token not in text, f"{path.relative_to(FRONTEND_SRC)} still mentions {token!r}"

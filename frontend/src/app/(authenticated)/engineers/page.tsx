@@ -31,29 +31,33 @@ import { toast } from "sonner";
 import {
   Clock,
   Construction,
-  Droplets,
   HardHat,
-  Lightbulb,
+  Layers,
   MapPin,
   Plus,
   Search,
   Trash2,
-  Waves,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { humanize } from "@/lib/format";
 
+// Mirror the model taxonomy (pothole / garbage / debris) plus the general
+// fallback. Retired database categories are gone from the model, so they must
+// not be offered here.
 const SPEC_ICONS: Record<string, LucideIcon> = {
   road_maintenance: Construction,
   garbage_collection: Trash2,
-  streetlight: Lightbulb,
-  waterlogging: Waves,
-  sewage: Droplets,
+  debris_removal: Layers,
   general: Wrench,
 };
 
-const SPECIALIZATIONS = ["general", "road_maintenance", "garbage_collection", "streetlight", "waterlogging", "sewage"];
+const SPECIALIZATIONS = [
+  "general",
+  "road_maintenance",
+  "garbage_collection",
+  "debris_removal",
+];
 
 function workloadColor(pct: number) {
   if (pct > 80) return "bg-red-500";
