@@ -1,12 +1,27 @@
 ﻿# CivicPulse — AI-Based Civic Issue Monitoring System
 
 A production-grade platform for reporting, classifying, and resolving civic issues
-(potholes, garbage, debris) for the Vadodara Municipal Corporation. Citizens
-submit geo-tagged photos; a computer-vision model classifies them; LangGraph
-agents route, escalate, and assign work to engineers; a Next.js dashboard tracks
+(potholes, garbage, debris) for the Vadodara Municipal Corporation. Field workers
+submit geo-tagged photos; a MobileNetV2 classifier labels them; LangGraph agents
+route, escalate, and assign work to engineers; a Next.js dashboard tracks
 resolution end-to-end. Scheduled drift detection keeps the model honest.
 
-![CI](https://github.com/BORUTOUZUMAKI07/ai-civic-issue-monitoring/actions/workflows/ci.yml/badge.svg)
+[![CI](https://github.com/BORUTOUZUMAKI07/ai-civic-issue-monitoring/actions/workflows/ci.yml/badge.svg)](https://github.com/BORUTOUZUMAKI07/ai-civic-issue-monitoring/actions/workflows/ci.yml)
+
+**Live demo:** https://civicpulse-civic-ai8.vercel.app  
+**API:** https://civicpulse-api-wknx.onrender.com (docs: `/docs`, health: `/health`)
+
+## Engineering highlights
+
+- **End-to-end product:** Next.js PWA + FastAPI API for reporting issues, reviewing low-confidence predictions, assigning engineers, and tracking resolution with before/after photos.
+- **ML in the loop:** MobileNetV2 image classifier (pothole/garbage/debris + `non_civic` reject class), ONNX inference path, confidence-based review queue, and DVC/MLflow/Prefect retraining + drift monitoring.
+- **Production concerns:** JWT auth with 2FA and OAuth, RBAC, rate limiting, request-size limits, idempotent writes, Postgres/Redis/Mongo, and structured observability (OpenTelemetry).
+- **Delivery:** GitHub Actions CI (lint, typecheck, tests, security, integration, load/e2e checks) with CI-gated deploys to Vercel and Render.
+
+## Demo
+
+- Demo walkthrough: [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md)
+- Screenshots/GIFs: add images to [`docs/screenshots/`](docs/screenshots/) (dashboard, report flow, issue detail).
 
 ## Table of contents
 
