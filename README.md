@@ -22,14 +22,7 @@ resolution end-to-end. Scheduled drift detection keeps the model honest.
 
 - Walkthrough: [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md)
 - Interview prep: [`docs/INTERVIEW_PREP.md`](docs/INTERVIEW_PREP.md)
-
-### Screenshots
-
-| Landing page | Sign in | API docs (FastAPI) |
-|---|---|---|
-| ![Landing page](docs/screenshots/landing.png) | ![Sign in](docs/screenshots/login.png) | ![API docs](docs/screenshots/api-docs.png) |
-
-> For authenticated views (dashboard, report flow, issue detail, admin review), run the app locally or open the [live demo](https://civicpulse-civic-ai8.vercel.app) and sign in.
+- Live app: [civicpulse-civic-ai8.vercel.app](https://civicpulse-civic-ai8.vercel.app)
 
 ## Table of contents
 
