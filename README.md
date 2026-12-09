@@ -13,7 +13,7 @@ resolution end-to-end. Scheduled drift detection keeps the model honest.
 
 ## Engineering highlights
 
-- **End-to-end product:** Next.js PWA + FastAPI API for reporting issues, reviewing low-confidence predictions, assigning engineers, and tracking resolution with before/after photos.
+- **End-to-end product:** Next.js PWA (installable, offline shell) + FastAPI API for reporting issues, reviewing low-confidence predictions, assigning engineers, and tracking resolution with before/after photos.
 - **ML in the loop:** MobileNetV2 image classifier (pothole/garbage/debris + `non_civic` reject class), ONNX inference path, confidence-based review queue, and DVC/MLflow/Prefect retraining + drift monitoring.
 - **Production concerns:** JWT auth with 2FA and OAuth, RBAC, rate limiting, request-size limits, idempotent writes, Postgres/Redis/Mongo, and structured observability (OpenTelemetry).
 - **Delivery:** GitHub Actions CI (lint, typecheck, tests, security, integration, load/e2e checks) with CI-gated deploys to Vercel and Render.
@@ -22,6 +22,7 @@ resolution end-to-end. Scheduled drift detection keeps the model honest.
 
 - Walkthrough: [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md)
 - Interview prep: [`docs/INTERVIEW_PREP.md`](docs/INTERVIEW_PREP.md)
+- Production runbook: [`docs/production-deployment.md`](docs/production-deployment.md)
 - Live app: [civicpulse-civic-ai8.vercel.app](https://civicpulse-civic-ai8.vercel.app)
 
 ## Table of contents
@@ -302,6 +303,13 @@ cd frontend && npm install && cd ..
 cp backend/.env.example backend/.env
 # edit backend/.env: SECRET_KEY, DATABASE_URL, REDIS_URL, MONGODB_URI
 
+cp frontend/.env.example frontend/.env.local
+# for local dev, set:
+# BACKEND_URL=http://localhost:8000
+# NEXT_PUBLIC_API_URL=http://localhost:8000
+
+pixi run migrate
+pixi run seed
 pixi run setup
 ```
 
@@ -321,6 +329,11 @@ migration `012`, and further admins must be created through the admin API.
 pixi run dev            # backend :8000
 pixi run frontend       # frontend :3000
 ```
+
+Local URLs:
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:8000
+- API docs: http://localhost:8000/docs
 
 Or full stack:
 
